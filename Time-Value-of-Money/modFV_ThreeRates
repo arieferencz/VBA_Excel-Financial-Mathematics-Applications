@@ -23,22 +23,22 @@
 ' 1. Open a new Excel workbook.
 ' 2. Enable the Developer tab (File > Options > Customize Ribbon > check "Developer").
 ' 3. Open the VBA editor: Alt+F11 (or Developer tab > Code section > Visual Basic button).
-' 4. Insert a Standard Module by right-clicking on the "VBA Project (Book1)" > Insert > Module, then 
-'    copy/paste this entire code (modFV_ThreeRates).
-' 5. Go back to the spreadsheet by clicking Alt+F11 (or click on the Excel icon under menu File, top left) > 
-'    Insert TWO Form Control buttons (Developer tab > Controls section > Insert > Form Controls > Button).
-'    For each button: click the rectangular Button control, then click-and-drag on the 
-'    sheet to draw it.
+' 4. Insert a Standard Module by right-clicking on the "VBA Project (Book1)" > Insert > Module,
+'    then copy/paste this entire code (modFV_ThreeRates).
+' 5. Go back to the spreadsheet by clicking Alt+F11 (or click on the Excel icon under menu File,
+'    top left) > Insert TWO Form Control buttons (Developer tab > Controls section > Insert >
+'    Form Controls > Button). For each button: click the rectangular Button control, then
+'    click-and-drag on the sheet to draw it.
 '       - Button #1: right-click > Assign Macro > select AddInputCells > OK
 '                    right-click > Edit Text (to rename button) > type "Add Input Cells"
 '       - Button #2: right-click > Assign Macro > select Th1_FV_Table_ThreeRates > OK
 '                    right-click > Edit Text (to rename button) > type "Calculate FV Table"
 ' 6. Save the file as a Macro-Enabled Workbook (.xlsm).
-' 7. Click new button "Add Input Cells" first - 
+' 7. Click new button "Add Input Cells" first -
 '    this builds the labels, the initial deposit, the three interest rates, and the table headers.
-' 8. Click new button "Calculate FV Table" - 
-'    this fills in the Future Value table on the sheet (B6:D26) and also prints the same numbers as a trace table in
-'    the Immediate Window (View > Immediate Window, or Ctrl+G).
+' 8. Click new button "Calculate FV Table" -
+'    this fills in the Future Value table on the sheet (B6:D26) and also prints the same numbers
+'    as a trace table in the Immediate Window (View > Immediate Window, or Ctrl+G).
 '
 '==============================================================================
 ' 4) VBA CODE
@@ -52,19 +52,22 @@ Private Const SHEET_NAME As String = "FV_Three_Rates"
 '------------------------------------------------------------------------------
 ' 4.1) OPTION EXPLICIT, Th1_... FUNCTIONS
 '------------------------------------------------------------------------------
-' [VBA-KEYWORD] Option Explicit: forces every variable to be declared with Dim before it is used. 
-' This way, if I misspell a variable name, VBA raises an error instead of silently creating a new (empty) variable by mistake.
+' [VBA-KEYWORD] Option Explicit: forces every variable to be declared with Dim
+' before it is used. This way, if I misspell a variable name, VBA raises an
+' error instead of silently creating a new (empty) variable by mistake.
 
-' [MY-FUNCTION] Th1_N: helper function I created (for printing to the Immediate Window). 
-'   Converts a number into text with thousands separators and 2 decimals, RIGHT-ALIGNED 
-'   to a fixed width, so the table's columns line up when printed.
+' [MY-FUNCTION] Th1_N: helper function I created (for printing to the
+'   Immediate Window). Converts a number into text with thousands separators
+'   and 2 decimals, RIGHT-ALIGNED to a fixed width, so the table's columns
+'   line up when printed.
 ' [PARAMETER]
 '   x: the number to print.
 '   w: the total width, in characters.
 Private Function Th1_N(ByVal x As Double, ByVal w As Integer) As String
     ' [VBA-FUNCTION] Format(x, "#,##0.00") returns the formatted text;
     '   Space$(w) creates a string of w spaces; & concatenates text;
-    '   Right$(text, w) keeps only the rightmost w characters (so the number ends up right-aligned inside a column of width w).
+    '   Right$(text, w) keeps only the rightmost w characters (so the
+    '   number ends up right-aligned inside a column of width w).
     Th1_N = Right$(Space$(w) & Format(x, "#,##0.00"), w)
 End Function
 
@@ -316,8 +319,35 @@ End Sub
 '   its own).
 '
 ' VISUAL EXPLANATIONS
-'   Wherever a loop calculates several values that are later combined, a
-'   TRACE box appears: one row per pass of the loop, showing the
-'   accumulator's value on that pass.
+'   Wherever a loop calculates several values that are later combined, a TRACE box appears: one
+'   row per pass of the loop, showing the accumulator's value on that pass.
+'
+' SYNTAX USED IN THIS MACRO
+'   - Worksheet references:          ThisWorkbook.Sheets("FV_Three_Rates").Range("B3")
+'   - Reading/writing cell values:    Range("B3").Value
+'   - Arithmetic operator:            ^  (exponentiation, used for (1 + rate) ^ year)
+'   - Cell locking with $ in formulas: $B$2, $A6 (absolute vs. relative references, so one
+'     formula can be copied down/across every row and column of the table without breaking)
+'   - R1C1 formula notation:          Range.FormulaR1C1 = "=R2C2*(1+R3C" & (2+j) & ")^RC1"
+'     R2C2 = absolute reference to B2 (fixed row+column); R3C(2+j) = absolute reference to
+'     whichever rate cell the loop is on (B3, C3 or D3); RC1 = relative reference to column A,
+'     SAME row as the formula cell (this is how one line of code writes a different formula into
+'     every cell of B6:D26 as the loop runs)
+'   - Font/fill formatting:           .Font.Bold, .Font.Color = vbBlue/vbWhite,
+'                                      .Interior.Color = RGB(31, 78, 120)
+'   - Number formatting:               .NumberFormat = "#,##0.00" / "0%" / "0"
+'   - On Error Resume Next / On Error GoTo 0: used to test whether a worksheet already exists
+'     (by trying to Set it and catching the error) without the macro crashing if it doesn't
+'   - For...Next loop with a counter variable: used to populate column A with the numbers 0 to
+'     20, and again (nested, two levels) to build every row/column of the FV table
+'   - Nested loops: a For loop inside another For loop - the outer loop runs once per year (21
+'     times), and for each year, the inner loop runs once per interest rate (3 times), for 63
+'     total calculations
+'   - String concatenation with &:    rowText = rowText & " | " & Th1_N(fv, 9)
+'   - Array(...) / LBound / UBound:   builds a fixed list of values and loops across its full
+'     range without hardcoding how many items it has
+'   - MsgBox:                         shows a confirmation message once a Sub finishes running
+'   - Debug.Print:                    writes a line of text to the Immediate Window (Ctrl+G),
+'     used here purely as an extra trace/audit view alongside the real worksheet output
 '==============================================================================
 
