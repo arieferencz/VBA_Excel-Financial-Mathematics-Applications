@@ -1,0 +1,323 @@
+'==============================================================================
+' 1) MODULE, TOPIC, FILE
+'==============================================================================
+' MODULE: modFV_ThreeRates
+' TOPIC:  Financial Mathematics - Time Value of Money - Future Value (FV) at Three Different Interest Rates
+' FILE:   FV_Three_Rates.xlsx / .xlsm
+'==============================================================================
+'
+' 2) DEFINITION, EXERCISE, INTERPRETATION
+'==============================================================================
+' DEFINITION
+'   The future value (FV) of $X deposited today at r% annual interest and left in the account for n years is FV = X * (1 + r)^n.
+'
+' EXERCISE
+'   Calculate the future value (FV) of a single $100 deposit made today, at three different interest rates (0%, 6%, 12%), for years 0 through 20.
+'
+' INTERPRETATION
+'   The higher the rate, the steeper the curve; at 0% the money never grows (FV stays at $100 every year).
+'
+'==============================================================================
+' 3) SUMMARY OF STEPS TO RUN THIS MACRO
+'==============================================================================
+' 1. Open a new Excel workbook.
+' 2. Enable the Developer tab (File > Options > Customize Ribbon > check "Developer").
+' 3. Open the VBA editor: Alt+F11 (or Developer tab > Code section > Visual Basic button).
+' 4. Insert a Standard Module by right-clicking on the "VBA Project (Book1)" > Insert > Module, then 
+'    copy/paste this entire code (modFV_ThreeRates).
+' 5. Go back to the spreadsheet by clicking Alt+F11 (or click on the Excel icon under menu File, top left) > 
+'    Insert TWO Form Control buttons (Developer tab > Controls section > Insert > Form Controls > Button).
+'    For each button: click the rectangular Button control, then click-and-drag on the 
+'    sheet to draw it.
+'       - Button #1: right-click > Assign Macro > select AddInputCells > OK
+'                    right-click > Edit Text (to rename button) > type "Add Input Cells"
+'       - Button #2: right-click > Assign Macro > select Th1_FV_Table_ThreeRates > OK
+'                    right-click > Edit Text (to rename button) > type "Calculate FV Table"
+' 6. Save the file as a Macro-Enabled Workbook (.xlsm).
+' 7. Click new button "Add Input Cells" first - 
+'    this builds the labels, the initial deposit, the three interest rates, and the table headers.
+' 8. Click new button "Calculate FV Table" - 
+'    this fills in the Future Value table on the sheet (B6:D26) and also prints the same numbers as a trace table in
+'    the Immediate Window (View > Immediate Window, or Ctrl+G).
+'
+'==============================================================================
+' 4) VBA CODE
+'==============================================================================
+
+Option Explicit
+
+' Worksheet-level constant: change here if you rename the sheet
+Private Const SHEET_NAME As String = "FV_Three_Rates"
+
+'------------------------------------------------------------------------------
+' 4.1) OPTION EXPLICIT, Th1_... FUNCTIONS
+'------------------------------------------------------------------------------
+' [VBA-KEYWORD] Option Explicit: forces every variable to be declared with Dim before it is used. 
+' This way, if I misspell a variable name, VBA raises an error instead of silently creating a new (empty) variable by mistake.
+
+' [MY-FUNCTION] Th1_N: helper function I created (for printing to the Immediate Window). 
+'   Converts a number into text with thousands separators and 2 decimals, RIGHT-ALIGNED 
+'   to a fixed width, so the table's columns line up when printed.
+' [PARAMETER]
+'   x: the number to print.
+'   w: the total width, in characters.
+Private Function Th1_N(ByVal x As Double, ByVal w As Integer) As String
+    ' [VBA-FUNCTION] Format(x, "#,##0.00") returns the formatted text;
+    '   Space$(w) creates a string of w spaces; & concatenates text;
+    '   Right$(text, w) keeps only the rightmost w characters (so the number ends up right-aligned inside a column of width w).
+    Th1_N = Right$(Space$(w) & Format(x, "#,##0.00"), w)
+End Function
+
+' [MY-FUNCTION] Th1_I: same idea as Th1_N, but for whole numbers
+'   (years, counters) - no decimals.
+Private Function Th1_I(ByVal x As Long, ByVal w As Integer) As String
+    ' [VBA-FUNCTION] CStr converts the number into text.
+    Th1_I = Right$(Space$(w) & CStr(x), w)
+End Function
+
+'------------------------------------------------------------------------------
+' INPUT CELLS (built by AddInputCells, in section 4.2 below)
+'------------------------------------------------------------------------------
+' Worksheet name = "FV_Three_Rates"
+'
+' A1 = "Future Value of a Single $100 Deposit at Different Interest Rates (0%, 6%, 12%)"
+' A2 = "Initial deposit"      B2 = 100
+' A3 = "Interest rate"        B3 = 0%        C3 = 6%        D3 = 12%
+' A5 = "Year"   B5 = "FV at 0%"   C5 = "FV at 6%"   D5 = "FV at 12%"
+' A6:A26  = years 0 to 20
+' B6:B26  = "=$B$2*(1+B$3)^$A6"   ... down to row 26
+' C6:C26  = "=$B$2*(1+C$3)^$A6"   ... down to row 26
+' D6:D26  = "=$B$2*(1+D$3)^$A6"   ... down to row 26
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' 4.2) Sub: AddInputCells
+'------------------------------------------------------------------------------
+' Assigned to Button #1 ("Add Input Cells").
+' Builds the worksheet title, the initial deposit, the three interest-rate
+' inputs, and the table header row. It does NOT calculate the FV table
+' itself - that is done separately by Th1_FV_Table_ThreeRates (Button #2),
+' so you can change an input and re-run only the calculation, without
+' rebuilding the labels every time.
+Sub AddInputCells()
+
+    Dim ws As Worksheet
+    Dim rateValues As Variant
+    Dim i As Integer
+    Dim r As Long
+    Dim yr As Long
+
+    ' Step 1: make sure the target worksheet exists; create it if it does not.
+    On Error Resume Next
+    Set ws = ThisWorkbook.Sheets(SHEET_NAME)
+    On Error GoTo 0
+    If ws Is Nothing Then
+        Set ws = ThisWorkbook.Sheets.Add
+        ws.Name = SHEET_NAME
+    End If
+
+    ' Step 2: title (row 1)
+    With ws.Range("A1")
+        .Font.Size = 13
+        .Font.Bold = True
+        .Value = "Future Value of a Single $100 Deposit at Different Interest Rates (0%, 6%, 12%)"
+    End With
+
+    ' Step 3: initial deposit label (A2) + input (B2)
+    With ws.Range("A2")
+        .Font.Bold = True
+        .Value = "Initial deposit"
+    End With
+    With ws.Range("B2")
+        .NumberFormat = "#,##0.00"
+        .Font.Bold = True
+        .Font.Color = vbBlue
+        .Value = 100
+    End With
+
+    ' Step 4: interest-rate label (A3) + three rate inputs (B3, C3, D3)
+    With ws.Range("A3")
+        .Font.Bold = True
+        .Value = "Interest rate"
+    End With
+    ' [VAR-LIST] rateValues: the three default rates (0%, 6%, 12%) written
+    ' into B3, C3, D3 respectively.
+    rateValues = Array(0, 0.06, 0.12)
+    For i = 0 To 2
+        With ws.Cells(3, 2 + i)            ' B3, C3, D3
+            .NumberFormat = "0%"
+            .Font.Bold = True
+            .Font.Color = vbBlue
+            .Value = rateValues(i)
+        End With
+    Next i
+
+    ' Step 5: table header row (row 5)
+    ws.Range("A5").Value = "Year"
+    ws.Range("B5").Value = "FV at 0%"
+    ws.Range("C5").Value = "FV at 6%"
+    ws.Range("D5").Value = "FV at 12%"
+    With ws.Range("A5:D5")
+        .Font.Bold = True
+        .Font.Color = vbWhite
+        .Interior.Color = RGB(31, 78, 120)     ' #1F4E78
+    End With
+
+    ' Step 6: years 0 to 20 in column A, rows 6 to 26 (a For loop with a
+    ' running counter, the same technique used for the B9:B29 "Years" column
+    ' in modFutureValue)
+    yr = 0
+    For r = 6 To 26
+        With ws.Cells(r, 1)
+            .NumberFormat = "0"
+            .Value = yr
+        End With
+        yr = yr + 1
+    Next r
+
+    ws.Columns("A:D").AutoFit
+
+    MsgBox "Input cells created on sheet '" & SHEET_NAME & "'." & vbCrLf & _
+           "Now click the 'Calculate FV Table' button.", vbInformation, "AddInputCells"
+
+End Sub
+
+'------------------------------------------------------------------------------
+' 4.3) Sub: Th1_FV_Table_ThreeRates (calculation procedure)
+'------------------------------------------------------------------------------
+' Assigned to Button #2 ("Calculate FV Table").
+' Calculates the Future Value of the deposit at the three interest rates
+' (read from B3, C3, D3) for years 0 to 20, two ways at once:
+'   1) Writes the real Excel formulas into B6:D26 of the worksheet, so you
+'      can see, audit and copy them like any normal spreadsheet formula.
+'   2) Prints the same numbers as a formatted trace table in the Immediate
+'      Window (Ctrl+G), to show step by step how the loop builds each row.
+Sub Th1_FV_Table_ThreeRates()
+
+    Dim ws As Worksheet
+    ' [VAR-VALUE] initialDeposit: the deposit amount, read from cell B2.
+    Dim initialDeposit As Double
+    ' [VAR-LIST] rates: list (Variant) with the three table rates, read from
+    ' B3, C3, D3 (so the macro follows whatever is currently on the sheet,
+    ' not fixed 0%/6%/12% constants).
+    Dim rates() As Variant
+    ' [VAR-COUNTER]
+    '   yr: year (0 to 20) - the table's rows.
+    '   j:  position of the rate in the list - the table's columns.
+    Dim yr As Integer, j As Integer
+    ' [VAR-RESULT] rowText: text of the row being built, one column at a time.
+    Dim rowText As String
+    ' [VAR-RESULT] fv: the Future Value for the current year/rate pair.
+    Dim fv As Double
+
+    Set ws = ThisWorkbook.Sheets(SHEET_NAME)
+    initialDeposit = ws.Range("B2").Value
+    ' [VBA-FUNCTION] Array(...) builds the 3-value list; LBound(rates) = 0
+    ' and UBound(rates) = 2.
+    rates = Array(ws.Range("B3").Value, ws.Range("C3").Value, ws.Range("D3").Value)
+
+    Debug.Print "Year | FV at 0% | FV at 6% | FV at 12%"
+    ' [VBA-KEYWORD] OUTER LOOP: one pass per year (21 passes = 21 rows).
+    ' Inside it, an INNER LOOP: one pass per rate (3 passes = 3 columns).
+    ' Total: 21 x 3 = 63 calculations.
+    ' RESULT (each row comes from the 3 passes of the inner loop; the formula
+    ' for every cell is: 100 x (1 + rate) ^ year), with the default rates:
+    ' +------+----------+----------+-----------+
+    ' | Year | FV at 0% | FV at 6% | FV at 12% |
+    ' +------+----------+----------+-----------+
+    ' |    0 |   100.00 |   100.00 |    100.00 |
+    ' |    1 |   100.00 |   106.00 |    112.00 |
+    ' |    2 |   100.00 |   112.36 |    125.44 |
+    ' |    3 |   100.00 |   119.10 |    140.49 |
+    ' |    4 |   100.00 |   126.25 |    157.35 |
+    ' |    5 |   100.00 |   133.82 |    176.23 |
+    ' |    6 |   100.00 |   141.85 |    197.38 |
+    ' |    7 |   100.00 |   150.36 |    221.07 |
+    ' |    8 |   100.00 |   159.38 |    247.60 |
+    ' |    9 |   100.00 |   168.95 |    277.31 |
+    ' |   10 |   100.00 |   179.08 |    310.58 |
+    ' |   11 |   100.00 |   189.83 |    347.85 |
+    ' |   12 |   100.00 |   201.22 |    389.60 |
+    ' |   13 |   100.00 |   213.29 |    436.35 |
+    ' |   14 |   100.00 |   226.09 |    488.71 |
+    ' |   15 |   100.00 |   239.66 |    547.36 |
+    ' |   16 |   100.00 |   254.04 |    613.04 |
+    ' |   17 |   100.00 |   269.28 |    686.60 |
+    ' |   18 |   100.00 |   285.43 |    769.00 |
+    ' |   19 |   100.00 |   302.56 |    861.28 |
+    ' |   20 |   100.00 |   320.71 |    964.63 |
+    ' +------+----------+----------+-----------+
+    For yr = 0 To 20
+        ' [VAR-RESULT] rowText starts the row with the year.
+        rowText = Th1_I(yr, 4)
+        ' [VBA-KEYWORD] Inner loop: walks through the 3 positions of the
+        ' rates list (columns B, C, D).
+        For j = LBound(rates) To UBound(rates)
+            fv = initialDeposit * (1 + rates(j)) ^ yr
+            ' [VAR-ACCUMULATOR] rowText keeps accumulating text: what it
+            ' already had + " | " + this column's FV.
+            ' (This is a TEXT accumulator, not a numeric one.)
+            rowText = rowText & " | " & Th1_N(fv, 9)
+
+            ' Also write the same calculation into the worksheet as a real
+            ' formula, in columns B/C/D (column number = 2 + j):
+            '   j=0 -> column B, rate cell B3 -> "=$B$2*(1+B$3)^$A6"
+            '   j=1 -> column C, rate cell C3 -> "=$B$2*(1+C$3)^$A6"
+            '   j=2 -> column D, rate cell D3 -> "=$B$2*(1+D$3)^$A6"
+            With ws.Cells(6 + yr, 2 + j)
+                .NumberFormat = "#,##0.00"
+                .FormulaR1C1 = "=R2C2*(1+R3C" & (2 + j) & ")^RC1"
+            End With
+        Next j
+        ' [VBA-FUNCTION] Prints the finished row.
+        Debug.Print rowText
+    Next yr
+
+    ws.Columns("A:D").AutoFit
+
+    MsgBox "FV table calculated on sheet '" & SHEET_NAME & "'." & vbCrLf & _
+           "Open the Immediate Window (Ctrl+G) to see the trace.", _
+           vbInformation, "Th1_FV_Table_ThreeRates"
+
+End Sub
+
+'==============================================================================
+' 4.4) ADDITIONAL NOTES > HOW TO READ THIS CODE
+'==============================================================================
+' Before each line of code there is a comment explaining WHAT it does and WHY.
+' Each comment starts with a tag [IN BRACKETS] that says WHAT that thing IS:
+'
+'   [VAR-VALUE]        A variable I created that stores a DATA POINT of the
+'                      problem (a fixed input number).
+'   [VAR-RESULT]       A variable I created that stores the RESULT of a
+'                      formula or calculation.
+'   [VAR-COUNTER]      A variable I created that COUNTS the passes of a loop
+'                      (i, j, yr...).
+'   [VAR-ACCUMULATOR]  A variable I created that keeps ADDING values together
+'                      inside a loop.
+'   [VAR-LIST]         A variable I created that stores a LIST of values
+'                      (an array).
+'   [PARAMETER]        An INPUT value of a function I created (passed in by
+'                      whoever calls it).
+'   [MY-FUNCTION]      A Sub or Function I CREATED MYSELF (it does not exist
+'                      natively in Excel or in VBA).
+'   [EXCEL-FUNCTION]   A NATIVE EXCEL function, used from VBA through
+'                      Application.WorksheetFunction.
+'   [VBA-FUNCTION]     A NATIVE VBA function (Format, Array, LBound, UBound,
+'                      CStr...).
+'   [VBA-KEYWORD]      A reserved word of the VBA language (Dim, For, If,
+'                      Sub, End Sub...).
+'
+' IMPORTANT - "VARIABLES THAT STORE FORMULAS"
+'   In VBA, a variable NEVER stores a formula itself; it stores the NUMBER
+'   that results from evaluating that formula at that moment. That is why I
+'   call them [VAR-RESULT]. If you change an input, you must re-run the
+'   macro to recalculate it (unlike an Excel cell, which recalculates on
+'   its own).
+'
+' VISUAL EXPLANATIONS
+'   Wherever a loop calculates several values that are later combined, a
+'   TRACE box appears: one row per pass of the loop, showing the
+'   accumulator's value on that pass.
+'==============================================================================
+
