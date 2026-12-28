@@ -4,7 +4,6 @@ This repository shows us how we can utilize macros in Excel for application in f
 
 Each topic has 2 files, one for the VBA code and one for the final Excel spreadsheet.
 
-with the following contents: 
 - VBA code file, includes:
   - definition of the financial concept
   - formula or function used for the calculation
