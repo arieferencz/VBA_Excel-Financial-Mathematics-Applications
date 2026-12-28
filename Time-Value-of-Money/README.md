@@ -4,7 +4,7 @@ This repository shows us how we can utilize macros in Excel for application in f
 
 Each topic has 2 files, one for the VBA code and one for the final Excel spreadsheet.
 
-- VBA code file, includes:
+- **VBA code** file, includes:
   - definition of the financial concept
   - formula or function used for the calculation
   - an example with a calculation
@@ -12,9 +12,8 @@ Each topic has 2 files, one for the VBA code and one for the final Excel spreads
   - detailed list of the syntax used to build the macro
   - summary of steps required to build the macro
   - explanation for the code of each step
-- Excel spreadsheet:
+- **Excel spreadsheet:**
   - includes the output of the macro
-  - list of parameters and its values used for the calculation
 
 **NOTE:**
 To resolve Excel's message "SECURITY RISK: Microsoft has blocked macros from running because the source of this file is untrusted", see the below options: 
