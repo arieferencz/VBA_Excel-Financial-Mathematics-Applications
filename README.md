@@ -1,4 +1,4 @@
-# VBA Excel — Time Value of Money
+# VBA Excel — Financial Applications
 
 This repository shows us how we can utilize macros in Excel for application in finance and investments, organized into topic folders.
 
