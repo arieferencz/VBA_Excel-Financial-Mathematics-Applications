@@ -2,7 +2,9 @@
 
 This repository shows us how we can utilize macros in Excel for application in finance and investments, organized into topic folders.
 
-Each topic has 2 files, with the following contents: 
+Each topic has 2 files, one for the VBA code and one for the final Excel spreadsheet.
+
+with the following contents: 
 - VBA code file, includes:
   - definition of the financial concept
   - formula or function used for the calculation
@@ -14,6 +16,12 @@ Each topic has 2 files, with the following contents:
 - Excel spreadsheet:
   - includes the output of the macro
   - list of parameters and its values used for the calculation
+NOTE:
+To resolve Excel's message "SECURITY RISK: Microsoft has blocked macros from running because the source of this file is untrusted", see the below options: 
+  1) Close the workbook, right-click the file in Windows File Explorer, select Properties, check Unblock under Security on the General tab, and click OK.
+  2) (Trusted Locations) Move the workbook into a dedicated folder, then in Excel go to File > Options > Trust Center > Trust Center Settings > Trusted Locations and add that folder (optionally including subfolders).
+  3) Trust Center Macro Settings: Only adjust File > Options > Trust Center > Trust Center Settings > Macro Settings as a last resort. On Microsoft Q&A (see link below), commenters had mixed opinions: one suggested Enable all macros, while another strongly recommended keeping Disable all macros with notification for everyday safety.
+    - (https://learn.microsoft.com/en-us/answers/questions/5285381/how-do-i-unblock-macros-that-are-blocked-because-t)
 
 ---
 
