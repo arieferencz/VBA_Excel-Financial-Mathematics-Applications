@@ -1,0 +1,398 @@
+'==============================================================================
+' 1) MODULE, TOPIC, FILE
+'==============================================================================
+' MODULE: modFV_TimingOfDeposits
+' TOPIC:  Financial Mathematics - Time Value of Money - Accumulation (savings plans)
+'         and Future Value (FV)
+' FILE:   FV_TimingOfDeposits.xlsx / .xlsm
+'==============================================================================
+'
+' 2) DEFINITION, EXERCISE, INTERPRETATION
+'==============================================================================
+' DEFINITION
+'   The future value (FV) of a series of deposits is the sum of the future value of each deposit.
+'
+' EXERCISE
+'   Calculate the future value (FV) of two series of ten annual $100 deposits: in one series the
+'   deposits are made at the BEGINNING of each year, and in the other series the deposits are made
+'   at the END of each year.
+'
+' INTERPRETATION
+'   Beginning-of-year deposits are made at dates 0...9 and grow 10, 9, ..., 1 years.
+'   End-of-year deposits are made at dates 1...10 and grow 9, 8, ..., 0 years.
+'   Because each beginning-of-year deposit has one extra year to compound, the beginning-of-year
+'   series always has a larger total FV than the end-of-year series (for a positive interest rate).
+'
+'==============================================================================
+' 3) SUMMARY OF STEPS TO RUN THIS MACRO
+'==============================================================================
+' 1. Open a new Excel workbook.
+' 2. Enable the Developer tab (File > Options > Customize Ribbon > check "Developer").
+' 3. Open the VBA editor: Alt+F11 (or Developer tab > Code section > Visual Basic button).
+' 4. Insert a Standard Module by right-clicking on the "VBA Project (Book1)" > Insert > Module,
+'    then copy/paste this entire code (modFV_TimingOfDeposits).
+' 5. Go back to the spreadsheet by clicking Alt+F11 (or click on the Excel icon under menu File,
+'    top left) > Insert TWO Form Control buttons (Developer tab > Controls section > Insert >
+'    Form Controls > Button). For each button: click the rectangular Button control, then
+'    click-and-drag on the sheet to draw it.
+'       - Button #1: right-click > Assign Macro > select AddInputCells > OK
+'                    right-click > Edit Text (to rename button) > type "Add Input Cells"
+'       - Button #2: right-click > Assign Macro > select Th1_FV_Table_TimingOfDeposits > OK
+'                    right-click > Edit Text (to rename button) > type
+'                    "Calculate FV Table Timing of Deposits"
+' 6. Save the file as a Macro-Enabled Workbook (.xlsm).
+' 7. Click new button "Add Input Cells" first -
+'    this builds the labels, the initial deposit, the interest rate, and the table headers for
+'    both the beginning-of-year and the end-of-year series.
+' 8. Click new button "Calculate FV Table Timing of Deposits" -
+'    this fills in the Future Value table on the sheet (A6:F15) and also prints the same numbers
+'    as a trace table in the Immediate Window (View > Immediate Window, or Ctrl+G).
+'
+'==============================================================================
+' 4) VBA CODE
+'==============================================================================
+
+Option Explicit
+
+' Worksheet-level constant: change here if you rename the sheet
+Private Const SHEET_NAME As String = "FV_Timing_Of_Deposits"
+
+'------------------------------------------------------------------------------
+' 4.1) OPTION EXPLICIT, Th1_... FUNCTIONS
+'------------------------------------------------------------------------------
+' [VBA-KEYWORD] Option Explicit: forces every variable to be declared with Dim
+' before it is used. This way, if I misspell a variable name, VBA raises an
+' error instead of silently creating a new (empty) variable by mistake.
+
+' [MY-FUNCTION] Th1_N: helper function I created (for printing to the
+'   Immediate Window). Converts a number into text with thousands separators
+'   and 2 decimals, RIGHT-ALIGNED to a fixed width, so the table's columns
+'   line up when printed.
+' [PARAMETER]
+'   x: the number to print.
+'   w: the total width, in characters.
+Private Function Th1_N(ByVal x As Double, ByVal w As Integer) As String
+    ' [VBA-FUNCTION] Format(x, "#,##0.00") returns the formatted text;
+    '   Space$(w) creates a string of w spaces; & concatenates text;
+    '   Right$(text, w) keeps only the rightmost w characters (so the
+    '   number ends up right-aligned inside a column of width w).
+    Th1_N = Right$(Space$(w) & Format(x, "#,##0.00"), w)
+End Function
+
+' [MY-FUNCTION] Th1_I: same idea as Th1_N, but for whole numbers
+'   (years, counters) - no decimals.
+Private Function Th1_I(ByVal x As Long, ByVal w As Integer) As String
+    ' [VBA-FUNCTION] CStr converts the number into text.
+    Th1_I = Right$(Space$(w) & CStr(x), w)
+End Function
+
+'------------------------------------------------------------------------------
+' INPUT CELLS (built by AddInputCells, in section 4.2 below)
+'------------------------------------------------------------------------------
+' Worksheet name = "FV_Timing_Of_Deposits"
+'
+' A1 = "Future Value of Series of Ten $100 Deposits at Different Timing (Beginning and End of
+'       Year)"
+' A2 = "Initial deposit"   B2 = 100
+' A3 = "Interest rate"     B3 = 6%
+' A5 = "Year i (BEG)"          B5 = "FV of deposit (BEG)"   C5 = "Cumulative FV (BEG)"
+' D5 = "Year i (END)"          E5 = "FV of deposit (END)"   F5 = "Cumulative FV (END)"
+' A6:A15  = years 0 to 9   (deposit dates of the beginning-of-year series)
+' B6:B15  = "=$B$2*(1+$B$3)^(10-A6)"           ... down to row 15
+' C6:C15  = running cumulative sum of column B ... down to row 15
+' D6:D15  = years 1 to 10  (deposit dates of the end-of-year series)
+' E6:E15  = "=$B$2*(1+$B$3)^(10-D6)"           ... down to row 15
+' F6:F15  = running cumulative sum of column E ... down to row 15
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' 4.2) Sub: AddInputCells
+'------------------------------------------------------------------------------
+' Assigned to Button #1 ("Add Input Cells").
+' Builds the worksheet title, the initial deposit, the interest rate, and the two table header
+' rows (BEG columns A:C and END columns D:F), plus the year numbers in columns A and D. It does
+' NOT calculate the FV table itself - that is done separately by Th1_FV_Table_TimingOfDeposits
+' (Button #2), so you can change an input and re-run only the calculation, without rebuilding the
+' labels every time.
+Sub AddInputCells()
+
+    Dim ws As Worksheet
+    Dim r As Long
+    Dim i As Long
+
+    ' Step 1: make sure the target worksheet exists; create it if it does not.
+    On Error Resume Next
+    Set ws = ThisWorkbook.Sheets(SHEET_NAME)
+    On Error GoTo 0
+    If ws Is Nothing Then
+        Set ws = ThisWorkbook.Sheets.Add
+        ws.Name = SHEET_NAME
+    End If
+
+    ' Step 2: title (row 1)
+    With ws.Range("A1")
+        .Font.Size = 13
+        .Font.Bold = True
+        .Value = "Future Value of Series of Ten $100 Deposits at Different Timing " & _
+                 "(Beginning and End of Year)"
+    End With
+
+    ' Step 3: initial deposit label (A2) + input (B2)
+    With ws.Range("A2")
+        .Font.Bold = True
+        .Value = "Initial deposit"
+    End With
+    With ws.Range("B2")
+        .NumberFormat = "#,##0.00"
+        .Font.Bold = True
+        .Font.Color = vbBlue
+        .Value = 100
+    End With
+
+    ' Step 4: interest-rate label (A3) + input (B3)
+    With ws.Range("A3")
+        .Font.Bold = True
+        .Value = "Interest rate"
+    End With
+    With ws.Range("B3")
+        .NumberFormat = "0%"
+        .Font.Bold = True
+        .Font.Color = vbBlue
+        .Value = 0.06
+    End With
+
+    ' Step 5: table header row (row 5) - BEG columns A:C and END columns D:F
+    ws.Range("A5").Value = "Year i (BEG)"
+    ws.Range("B5").Value = "FV of deposit (BEG)"
+    ws.Range("C5").Value = "Cumulative FV (BEG)"
+    ws.Range("D5").Value = "Year i (END)"
+    ws.Range("E5").Value = "FV of deposit (END)"
+    ws.Range("F5").Value = "Cumulative FV (END)"
+    With ws.Range("A5:F5")
+        .Font.Bold = True
+        .Font.Color = vbWhite
+        .Interior.Color = RGB(31, 78, 120)     ' #1F4E78
+    End With
+
+    ' Step 6: deposit dates in column A (0 to 9, BEG series) and column D (1 to 10, END series),
+    ' rows 6 to 15 (a For loop with a running counter, the same technique used in modFV_ThreeRates)
+    i = 0
+    For r = 6 To 15
+        With ws.Cells(r, 1)             ' column A: 0, 1, ..., 9
+            .NumberFormat = "0"
+            .Value = i
+        End With
+        With ws.Cells(r, 4)             ' column D: 1, 2, ..., 10
+            .NumberFormat = "0"
+            .Value = i + 1
+        End With
+        i = i + 1
+    Next r
+
+    ws.Columns("A:F").AutoFit
+
+    MsgBox "Input cells created on sheet '" & SHEET_NAME & "'." & vbCrLf & _
+           "Now click the 'Calculate FV Table Timing of Deposits' button.", _
+           vbInformation, "AddInputCells"
+
+End Sub
+
+'------------------------------------------------------------------------------
+' 4.3) Sub: Th1_FV_Table_TimingOfDeposits (calculation procedure)
+'------------------------------------------------------------------------------
+' Assigned to Button #2 ("Calculate FV Table Timing of Deposits").
+' Calculates the Future Value of both deposit series (read from B2 = deposit, B3 = rate) for
+' deposit dates 0 to 9 (BEG) and 1 to 10 (END), three ways at once:
+'   1) Writes the real Excel formulas into B6:C15 (BEG) and E6:F15 (END) of the worksheet, so you
+'      can see, audit and copy them like any normal spreadsheet formula.
+'   2) Accumulates the running total of each series in VBA (totalBeg, totalEnd), so the final
+'      MsgBox and the last two Debug.Print lines can report the grand totals directly.
+'   3) Prints the same numbers as a formatted trace table in the Immediate Window (Ctrl+G), to
+'      show step by step how the loop builds each row.
+Sub Th1_FV_Table_TimingOfDeposits()
+
+    Dim ws As Worksheet
+    ' [VAR-COUNTER] r: the worksheet row being processed (6 to 15, one per deposit).
+    Dim r As Long
+    ' [VAR-RESULT] yearBeg / yearEnd: the deposit date read back from columns A and D for this row.
+    Dim yearBeg As Long, yearEnd As Long
+    ' [VAR-RESULT] fvBeg / fvEnd: the Future Value of THIS ROW's deposit, for each series.
+    Dim fvBeg As Double, fvEnd As Double
+    ' [VAR-ACCUMULATOR]
+    '   totalBeg: running sum of the FV of each beginning-of-year deposit.
+    '   totalEnd: running sum of the FV of each end-of-year deposit.
+    Dim totalBeg As Double, totalEnd As Double
+
+    Set ws = ThisWorkbook.Sheets(SHEET_NAME)
+
+    ' [VAR-ACCUMULATOR] Both accumulators start at 0.
+    totalBeg = 0
+    totalEnd = 0
+
+    ' Timeline (BEG = deposit made on day 0..9; END = deposit made on day 1..10; both series are
+    ' valued on day 10):
+    '   date:        0    1    2    3    4    5    6    7    8    9    10
+    '   BEG:        100  100  100  100  100  100  100  100  100  100    |
+    '   END:             100  100  100  100  100  100  100  100  100  100
+    ' Remember (Benninga, p. 80): "Year 0" = "Today" = "Beginning of year 1";
+    ' "End of year 1" = "Beginning of year 2".
+    ' TRACE (each row = one deposit of each series; the running totals end at 1,397.16 and
+    ' 1,318.08):
+    ' +---------+----------------------+------------------+---------+----------------------+------------------+
+    ' | i (BEG) | FV of deposit (BEG)  | Cumulative (BEG) | i (END) | FV of deposit (END)  | Cumulative (END) |
+    ' +---------+----------------------+------------------+---------+----------------------+------------------+
+    ' |       0 |               179.08 |            179.08 |       1 |               168.95 |            168.95 |
+    ' |       1 |               168.95 |            348.03 |       2 |               159.38 |            328.33 |
+    ' |       2 |               159.38 |            507.42 |       3 |               150.36 |            478.70 |
+    ' |       3 |               150.36 |            657.78 |       4 |               141.85 |            620.55 |
+    ' |       4 |               141.85 |            799.63 |       5 |               133.82 |            754.37 |
+    ' |       5 |               133.82 |            933.45 |       6 |               126.25 |            880.62 |
+    ' |       6 |               126.25 |          1,059.70 |       7 |               119.10 |            999.72 |
+    ' |       7 |               119.10 |          1,178.80 |       8 |               112.36 |          1,112.08 |
+    ' |       8 |               112.36 |          1,291.16 |       9 |               106.00 |          1,218.08 |
+    ' |       9 |               106.00 |          1,397.16 |      10 |               100.00 |          1,318.08 |
+    ' +---------+----------------------+------------------+---------+----------------------+------------------+
+    Debug.Print "i (BEG) | FV of deposit (BEG) | Cumulative (BEG) | " & _
+                "i (END) | FV of deposit (END) | Cumulative (END)"
+
+    ' [VBA-KEYWORD] Single loop, 10 passes (one per worksheet row / one per pair of deposits).
+    For r = 6 To 15
+
+        yearBeg = ws.Cells(r, 1).Value     ' column A: 0..9
+        yearEnd = ws.Cells(r, 4).Value     ' column D: 1..10
+
+        ' [VAR-RESULT] fvBeg: the BEG deposit of date yearBeg grows (10 - yearBeg) years.
+        fvBeg = ws.Range("B2").Value * (1 + ws.Range("B3").Value) ^ (10 - yearBeg)
+        ' [VAR-RESULT] fvEnd: the END deposit of date yearEnd grows (10 - yearEnd) years.
+        fvEnd = ws.Range("B2").Value * (1 + ws.Range("B3").Value) ^ (10 - yearEnd)
+
+        ' [VAR-ACCUMULATOR] Add this row's FV to each running total.
+        totalBeg = totalBeg + fvBeg
+        totalEnd = totalEnd + fvEnd
+
+        ' Column B: FV of this row's BEG deposit, as a real formula (not a hardcoded number), so
+        ' it stays correct if you change the deposit (B2) or the rate (B3).
+        With ws.Cells(r, 2)
+            .NumberFormat = "#,##0.00"
+            .FormulaR1C1 = "=R2C2*(1+R3C2)^(10-RC1)"
+        End With
+
+        ' Column C: running cumulative sum of column B. The first row (r = 6) has no row above it
+        ' to add, so it simply copies B6; every later row adds the cell above it (R[-1]C) to the
+        ' cell to its left (RC[-1]).
+        With ws.Cells(r, 3)
+            .NumberFormat = "#,##0.00"
+            If r = 6 Then
+                .FormulaR1C1 = "=RC[-1]"
+            Else
+                .FormulaR1C1 = "=R[-1]C+RC[-1]"
+            End If
+        End With
+
+        ' Column E: FV of this row's END deposit (same formula as column B, but referencing the
+        ' END date in column D instead of the BEG date in column A).
+        With ws.Cells(r, 5)
+            .NumberFormat = "#,##0.00"
+            .FormulaR1C1 = "=R2C2*(1+R3C2)^(10-RC4)"
+        End With
+
+        ' Column F: running cumulative sum of column E, same logic as column C.
+        With ws.Cells(r, 6)
+            .NumberFormat = "#,##0.00"
+            If r = 6 Then
+                .FormulaR1C1 = "=RC[-1]"
+            Else
+                .FormulaR1C1 = "=R[-1]C+RC[-1]"
+            End If
+        End With
+
+        ' [VBA-FUNCTION] Prints the finished row, re-using the Th1_I / Th1_N helper functions from
+        ' section 4.1 so every column lines up under its header.
+        Debug.Print Th1_I(yearBeg, 7) & " | " & Th1_N(fvBeg, 20) & " | " & Th1_N(totalBeg, 17) & _
+                    " | " & Th1_I(yearEnd, 7) & " | " & Th1_N(fvEnd, 20) & " | " & _
+                    Th1_N(totalEnd, 17)
+
+    Next r
+
+    ws.Columns("A:F").AutoFit
+
+    Debug.Print ""
+    Debug.Print "Sum of individual FVs, deposits at beginning of year: " & Format(totalBeg, "$#,##0.00")
+    Debug.Print "Sum of individual FVs, deposits at end of year      : " & Format(totalEnd, "$#,##0.00")
+
+    MsgBox "FV table calculated on sheet '" & SHEET_NAME & "'." & vbCrLf & _
+           "Open the Immediate Window (Ctrl+G) to see the trace.", _
+           vbInformation, "Th1_FV_Table_TimingOfDeposits"
+
+End Sub
+
+'==============================================================================
+' 4.4) ADDITIONAL NOTES > HOW TO READ THIS CODE
+'==============================================================================
+' Before each line of code there is a comment explaining WHAT it does and WHY.
+' Each comment starts with a tag [IN BRACKETS] that says WHAT that thing IS:
+'
+'   [VAR-VALUE]        A variable I created that stores a DATA POINT of the
+'                      problem (a fixed input number).
+'   [VAR-RESULT]       A variable I created that stores the RESULT of a
+'                      formula or calculation.
+'   [VAR-COUNTER]      A variable I created that COUNTS the passes of a loop
+'                      (i, j, yr...).
+'   [VAR-ACCUMULATOR]  A variable I created that keeps ADDING values together
+'                      inside a loop.
+'   [VAR-LIST]         A variable I created that stores a LIST of values
+'                      (an array).
+'   [PARAMETER]        An INPUT value of a function I created (passed in by
+'                      whoever calls it).
+'   [MY-FUNCTION]      A Sub or Function I CREATED MYSELF (it does not exist
+'                      natively in Excel or in VBA).
+'   [EXCEL-FUNCTION]   A NATIVE EXCEL function, used from VBA through
+'                      Application.WorksheetFunction.
+'   [VBA-FUNCTION]     A NATIVE VBA function (Format, Array, LBound, UBound,
+'                      CStr...).
+'   [VBA-KEYWORD]      A reserved word of the VBA language (Dim, For, If,
+'                      Sub, End Sub...).
+'
+' IMPORTANT - "VARIABLES THAT STORE FORMULAS"
+'   In VBA, a variable NEVER stores a formula itself; it stores the NUMBER
+'   that results from evaluating that formula at that moment. That is why I
+'   call them [VAR-RESULT]. If you change an input, you must re-run the
+'   macro to recalculate it (unlike an Excel cell, which recalculates on
+'   its own).
+'
+' VISUAL EXPLANATIONS
+'   Wherever a loop calculates several values that are later combined, a TRACE box appears: one
+'   row per pass of the loop, showing the accumulator's value on that pass.
+'
+' SYNTAX USED IN THIS MACRO
+'   - Worksheet references:           ThisWorkbook.Sheets("FV_Timing_Of_Deposits").Range("B3")
+'   - Reading/writing cell values:    Range("B2").Value
+'   - Arithmetic operator:            ^  (exponentiation, used for (1 + rate) ^ years)
+'   - Cell locking with $ in formulas: $B$2, $B$3 (absolute references to the deposit and rate
+'     cells, so the same formula text works for every row of the table)
+'   - R1C1 formula notation:          Range.FormulaR1C1 = "=R2C2*(1+R3C2)^(10-RC1)"
+'     R2C2/R3C2 = absolute references to B2/B3 (fixed row+column); RC1 = relative reference to
+'     column A, SAME row as the formula cell; RC4 = relative reference to column D, same row
+'     (this is how one line of code can build the BEG formula from column A and the END formula
+'     from column D, just by changing which column number follows "RC")
+'   - Relative row offsets:           Range.FormulaR1C1 = "=R[-1]C+RC[-1]"
+'     R[-1]C = the cell directly ABOVE this one, same column; RC[-1] = the cell directly to the
+'     LEFT of this one, same row. Together they build a classic "running total" formula: take
+'     the total from the row above, and add this row's own value from the column to the left
+'   - Conditional formula choice:     If r = 6 Then ... Else ... End If (used so the FIRST row
+'     of the cumulative column uses a different, simpler formula than every later row)
+'   - Font/fill formatting:           .Font.Bold, .Font.Color = vbBlue/vbWhite,
+'                                      .Interior.Color = RGB(31, 78, 120)
+'   - Number formatting:               .NumberFormat = "#,##0.00" / "0%" / "0"
+'   - On Error Resume Next / On Error GoTo 0: used to test whether a worksheet already exists
+'     (by trying to Set it and catching the error) without the macro crashing if it doesn't
+'   - For...Next loop with a counter variable: a single loop (not nested) that advances two
+'     accumulators (totalBeg, totalEnd) and writes four worksheet columns (B, C, E, F) all in the
+'     same pass, since both series share the same 10 rows
+'   - String concatenation with &:    Th1_I(yearBeg, 7) & " | " & Th1_N(fvBeg, 20) & ...
+'   - Format():                       Format(totalBeg, "$#,##0.00") - turns a number into text
+'     with a currency sign, thousands separator and 2 decimals, for the final Debug.Print lines
+'   - MsgBox:                         shows a confirmation message once a Sub finishes running
+'   - Debug.Print:                    writes a line of text to the Immediate Window (Ctrl+G),
+'     used here purely as an extra trace/audit view alongside the real worksheet output
+'==============================================================================
