@@ -29,7 +29,7 @@ Each topic has 2 files, with the following contents:
 |---|---|---|---|
 | 1 | [Calculating the Future Value for a single $100 deposit](https://github.com/arieferencz/Financial-Mathematics-Applications-in-VBA/blob/main/Time-Value-of-Money/modFutureValue.bas) | VBA code | Uses the macros contained on module **modFutureValue** for this calculation |
 | 1 | [Calculating the Future Value for a single $100 deposit](https://github.com/arieferencz/Financial-Mathematics-Applications-in-VBA/blob/main/Time-Value-of-Money/Future_Value_Single_%24100_Deposit.xlsx) | Excel Spreadsheet | Uses the formula **FV = X(1 + r)^n**, where r = annual interest rate, to calculate the future value of a single $100 deposit left in an account for n years |
-| 2 | [Calculating the Future Value for a single $100 deposit at Three Different Interest Rates](https://github.com/arieferencz/Financial-Mathematics-Applications-in-VBA/blob/main/Time-Value-of-Money/modFutureValue.bas) | VBA code | Uses the macros contained on module **modFutureValue** for this calculation |
+| 2 | [Calculating the Future Value for a single $100 deposit at Three Different Interest Rates](https://github.com/arieferencz/VBA_Excel-Financial-Mathematics-Applications/blob/main/Time-Value-of-Money/modFV_ThreeRates) | VBA code | Uses the macros contained on module **modFV_ThreeRates** for this calculation |
 
 
 ---
