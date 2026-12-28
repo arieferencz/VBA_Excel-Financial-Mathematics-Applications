@@ -16,6 +16,7 @@ with the following contents:
 - Excel spreadsheet:
   - includes the output of the macro
   - list of parameters and its values used for the calculation
+
 NOTE:
 To resolve Excel's message "SECURITY RISK: Microsoft has blocked macros from running because the source of this file is untrusted", see the below options: 
   1) Close the workbook, right-click the file in Windows File Explorer, select Properties, check Unblock under Security on the General tab, and click OK.
