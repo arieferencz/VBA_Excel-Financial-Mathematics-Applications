@@ -25,7 +25,7 @@ To resolve Excel's message "SECURITY RISK: Microsoft has blocked macros from run
 
 ## 📋 Table of contents
 
-- [Folder 1 — Time Value of Money](#folder-1--dates)
+- [Folder 1 — Time Value of Money](https://github.com/arieferencz/VBA_Excel-Financial-Mathematics-Applications/tree/main/Time-Value-of-Money)
 
 ---
 
