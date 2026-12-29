@@ -33,12 +33,12 @@ To resolve Excel's message "SECURITY RISK: Microsoft has blocked macros from run
 
 | # | Topic | File | Description |
 |---|---|---|---|
-| 1 | [Calculating the Future Value for a single $100 deposit at Three Different Interest Rates](https://github.com/arieferencz/VBA_Excel-Financial-Mathematics-Applications/blob/main/Time-Value-of-Money/1_modFV_ThreeRates) | VBA code | Uses the macros contained in module **modFV_ThreeRates** for the calculation |
-| 1 | [Calculating the Future Value for a single $100 deposit at Three Different Interest Rates](https://github.com/arieferencz/VBA_Excel-Financial-Mathematics-Applications/blob/main/Time-Value-of-Money/1_FV_Three_Rates.xlsm) | Excel Spreadsheet | Output of the macro |
-| 2 | [Calculating the future value (FV) of two series of ten annual $100 deposits with different timing for the deposits](https://github.com/arieferencz/VBA_Excel-Financial-Mathematics-Applications/blob/main/Time-Value-of-Money/2_modFV_TimingOfDeposits) | VBA code | Uses the macros contained in module **modFV_TimingOfDeposits** for the calculation |
-| 2 | [Calculating the future value (FV) of two series of ten annual $100 deposits with different timing for the deposits](https://github.com/arieferencz/VBA_Excel-Financial-Mathematics-Applications/blob/main/Time-Value-of-Money/FV_TimingOfDeposits.xlsm) | Excel Spreadsheet | Output of the macro |
-| 3 | [Calculating the present value (PV) of $100 to be received in 3 years' time at Different Interest Rates](https://github.com/arieferencz/VBA_Excel-Financial-Mathematics-Applications/blob/main/Time-Value-of-Money/3_modPV_DiscountRateVaries) | VBA code | Uses the macros contained in module **modPV_DiscountRateVaries** for the calculation |
-| 3 | [Calculating the present value (PV) of $100 to be received in 3 years' time at Different Interest Rates](https://github.com/arieferencz/VBA_Excel-Financial-Mathematics-Applications/blob/main/Time-Value-of-Money/3_PV_DiscountRateVaries.xlsm) | Excel Spreadsheet | Output of the macro |
+| 1 | [Calculating the Future Value for a single $100 deposit at Three Different Interest Rates](https://github.com/arieferencz/VBA_Excel-Financial-Mathematics-Applications/blob/main/Time-Value-of-Money/1_modFV_ThreeRates) | VBA code |
+| 1 | [Calculating the Future Value for a single $100 deposit at Three Different Interest Rates](https://github.com/arieferencz/VBA_Excel-Financial-Mathematics-Applications/blob/main/Time-Value-of-Money/1_FV_Three_Rates.xlsm) | Excel Spreadsheet: Output of the macro |
+| 2 | [Calculating the future value (FV) of two series of ten annual $100 deposits with different timing for the deposits](https://github.com/arieferencz/VBA_Excel-Financial-Mathematics-Applications/blob/main/Time-Value-of-Money/2_modFV_TimingOfDeposits) | VBA code |
+| 2 | [Calculating the future value (FV) of two series of ten annual $100 deposits with different timing for the deposits](https://github.com/arieferencz/VBA_Excel-Financial-Mathematics-Applications/blob/main/Time-Value-of-Money/FV_TimingOfDeposits.xlsm) | Excel Spreadsheet: Output of the macro |
+| 3 | [Calculating the present value (PV) of $100 to be received in 3 years' time at Different Interest Rates](https://github.com/arieferencz/VBA_Excel-Financial-Mathematics-Applications/blob/main/Time-Value-of-Money/3_modPV_DiscountRateVaries) | VBA code |
+| 3 | [Calculating the present value (PV) of $100 to be received in 3 years' time at Different Interest Rates](https://github.com/arieferencz/VBA_Excel-Financial-Mathematics-Applications/blob/main/Time-Value-of-Money/3_PV_DiscountRateVaries.xlsm) | Excel Spreadsheet: Output of the macro |
 
 
 
