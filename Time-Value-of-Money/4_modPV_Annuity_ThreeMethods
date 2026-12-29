@@ -1,0 +1,539 @@
+'==============================================================================
+' 1) MODULE, TOPIC, FILE
+'==============================================================================
+' MODULE: modPV_Annuity_ThreeMethods
+' TOPIC:  Financial Mathematics - Time Value of Money - Present Value (PV) of an annuity,
+'         calculated three ways
+' FILE:   PV_Annuity_ThreeMethods.xlsx / .xlsm
+'==============================================================================
+'
+' 2) DEFINITION, EXERCISE, INTERPRETATION
+'==============================================================================
+' DEFINITION
+'   The present value (PV) of an annuity is the value today of a series of equal periodic
+'   payments.
+'
+' EXERCISE
+'   Calculate the present value (PV) of an annuity of five equal $100 payments, made at the end
+'   of each of the next five years, assuming the bank pays 6% on savings accounts.
+'
+' INTERPRETATION
+'   The present value (PV) of an annuity tells us the value today of all the future payments on
+'   the annuity. We calculate this with the three methods below:
+'     (1) Sum the individually discounted payments.
+'     (2) Excel's PV function.
+'     (3) Excel's NPV function.
+'
+'==============================================================================
+' 3) SUMMARY OF STEPS TO RUN THIS MACRO
+'==============================================================================
+' 1. Open a new Excel workbook.
+' 2. Enable the Developer tab (File > Options > Customize Ribbon > check "Developer").
+' 3. Open the VBA editor: Alt+F11 (or Developer tab > Code section > Visual Basic button).
+' 4. Insert a Standard Module by right-clicking on the "VBA Project (Book1)" > Insert > Module,
+'    then copy/paste this entire code (modPV_Annuity_ThreeMethods).
+' 5. Go back to the spreadsheet by clicking Alt+F11 (or click on the Excel icon under menu File,
+'    top left) > Insert FOUR Form Control buttons (Developer tab > Controls section > Insert >
+'    Form Controls > Button). For each button: click the rectangular Button control, then
+'    click-and-drag on the sheet to draw it.
+'       - Button #1: right-click > Assign Macro > select AddInputCells > OK
+'                    right-click > Edit Text (to rename button) > type "Add Input Cells"
+'       - Button #2: right-click > Assign Macro >
+'                    select Th2_PV_OrdinaryAnnuity_Sum_Discounted_Payments > OK
+'                    right-click > Edit Text (to rename button) > type
+'                    "Calculate PV for Ordinary Annuity - Sum Discounted Payments"
+'       - Button #3: right-click > Assign Macro > select Th2_PV_Excel_PV_function > OK
+'                    right-click > Edit Text (to rename button) > type
+'                    "Calculate PV for Ordinary Annuity - PV function"
+'       - Button #4: right-click > Assign Macro > select Th2_PV_Excel_NPV_function > OK
+'                    right-click > Edit Text (to rename button) > type
+'                    "Calculate PV for Ordinary Annuity - NPV function"
+' 6. Save the file as a Macro-Enabled Workbook (.xlsm).
+' 7. Click new button "Add Input Cells" first -
+'    this builds the labels, the annual payment, the interest rate, the number of years, and the
+'    three method sub-headings (with their notes).
+' 8. Click new buttons #2, #3, #4 -
+'    these fill in the Present Value table on the sheet (A8:E12; B15; B19) and also print the
+'    same numbers as a trace table in the Immediate Window (View > Immediate Window, or Ctrl+G).
+'
+'==============================================================================
+' 4) VBA CODE
+'==============================================================================
+
+Option Explicit
+
+' Worksheet-level constant: change here if you rename the sheet
+Private Const SHEET_NAME As String = "PV_Annuity_ThreeMethods"
+
+'------------------------------------------------------------------------------
+' 4.1) OPTION EXPLICIT, Th2_... FUNCTIONS
+'------------------------------------------------------------------------------
+' [VBA-KEYWORD] Option Explicit: forces every variable to be declared with Dim
+' before it is used. This way, if I misspell a variable name, VBA raises an
+' error instead of silently creating a new (empty) variable by mistake.
+' (Declared once, at the top of the module - see line above section 4.1.)
+
+' [MY-FUNCTION] Th2_N: helper function I created (for printing to the
+'   Immediate Window). Converts a number into text with thousands separators
+'   and 2 decimals, RIGHT-ALIGNED to a fixed width, so the table's columns
+'   line up when printed.
+' [PARAMETER]
+'   x: the number to print.
+'   w: the total width, in characters.
+Private Function Th2_N(ByVal x As Double, ByVal w As Integer) As String
+    ' [VBA-FUNCTION] Format(x, "#,##0.00") returns the formatted text;
+    '   Space$(w) creates a string of w spaces; & concatenates text;
+    '   Right$(text, w) keeps only the rightmost w characters (so the
+    '   number ends up right-aligned inside a column of width w).
+    Th2_N = Right$(Space$(w) & Format(x, "#,##0.00"), w)
+End Function
+
+' [MY-FUNCTION] Th2_I: same idea as Th2_N, but for whole numbers
+'   (years, counters) - no decimals.
+Private Function Th2_I(ByVal x As Long, ByVal w As Integer) As String
+    ' [VBA-FUNCTION] CStr converts the number into text.
+    Th2_I = Right$(Space$(w) & CStr(x), w)
+End Function
+
+'------------------------------------------------------------------------------
+' INPUT CELLS (built by AddInputCells, in section 4.2 below)
+'------------------------------------------------------------------------------
+' Worksheet name = "PV_Annuity_ThreeMethods"
+'
+' A1  = "Present Value (PV) of a 5-Year Annuity of Equal Payments, Using Three Methods"
+' A2  = "Annual payment"        B2 = 100
+' A3  = "Interest rate (r)"     B3 = 6%
+' A4  = "Number of years"       B4 = 5
+' Row 5: empty row
+' A6  = "Method 1: Sum the Present Value of Each Payment"              (sub-heading #1)
+' A7  = "t"   B7 = "Payment"   C7 = "1/(1+r)^t"   D7 = "Present Value"   E7 = "Cumulative (pvSum)"
+' A8:E12  = the Method 1 table (5 rows, t = 1 to 5)
+' Row 13: empty row
+' A14 = "Method 2: Present Value of an Ordinary Annuity, Using Excel's PV(rate, nper, pmt)
+'        Function"                                                     (sub-heading #2)
+' A15 = "Using Excel's PV function"   B15 = (filled in by Th2_PV_Excel_PV_function, section 4.2c)
+' A16 = "NOTE: the pmt parameter must be entered as a NEGATIVE number (negative annual payment),
+'        so the resulting PV comes out positive - same sign convention used in the Future Value
+'        (FV) function."
+' Row 17: empty row
+' A18 = "Method 3: Discount the 1st Payment 1 Period, the 2nd 2 Periods, etc., Using Excel's
+'        NPV(rate, values) Function"                                   (sub-heading #3)
+' A19 = "Using Excel's NPV function"  B19 = (filled in by Th2_PV_Excel_NPV_function, section 4.2d)
+' A20 = "NOTE #1: the NPV function works here because the first payment arrives at the end of
+'        year 1 (not year 0)."
+' A21 = "NOTE #2: the NPV function accepts a series of DIFFERENT payments (the PV function only
+'        accepts EQUAL payments)."
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' 4.2) Sub: AddInputCells
+'------------------------------------------------------------------------------
+' Assigned to Button #1 ("Add Input Cells").
+' Builds the worksheet title, the three single-point inputs (annual payment, interest rate,
+' number of years), the year numbers for the Method 1 table, the three method sub-headings, their
+' label cells, and their explanatory notes. It does NOT calculate anything itself - that is done
+' separately by the three Subs below (sections 4.2b, 4.2c, 4.2d), so you can change an input and
+' re-run only the method(s) you need, without rebuilding the labels every time.
+Sub AddInputCells()
+
+    Dim ws As Worksheet
+    Dim r As Long
+
+    ' Step 1: make sure the target worksheet exists; create it if it does not.
+    On Error Resume Next
+    Set ws = ThisWorkbook.Sheets(SHEET_NAME)
+    On Error GoTo 0
+    If ws Is Nothing Then
+        Set ws = ThisWorkbook.Sheets.Add
+        ws.Name = SHEET_NAME
+    End If
+
+    ' Step 2: title (row 1)
+    With ws.Range("A1")
+        .Font.Size = 13
+        .Font.Bold = True
+        .Value = "Present Value (PV) of a 5-Year Annuity of Equal Payments, Using Three Methods"
+    End With
+
+    ' Step 3: annual payment label (A2) + input (B2)
+    With ws.Range("A2")
+        .Font.Bold = True
+        .Value = "Annual payment"
+    End With
+    With ws.Range("B2")
+        .NumberFormat = "#,##0.00"
+        .Font.Bold = True
+        .Font.Color = vbBlue
+        .Value = 100
+    End With
+
+    ' Step 4: interest-rate label (A3) + input (B3)
+    With ws.Range("A3")
+        .Font.Bold = True
+        .Value = "Interest rate (r)"
+    End With
+    With ws.Range("B3")
+        .NumberFormat = "0%"
+        .Font.Bold = True
+        .Font.Color = vbBlue
+        .Value = 0.06
+    End With
+
+    ' Step 5: number-of-years label (A4) + input (B4)
+    With ws.Range("A4")
+        .Font.Bold = True
+        .Value = "Number of years"
+    End With
+    With ws.Range("B4")
+        .NumberFormat = "0"
+        .Font.Bold = True
+        .Font.Color = vbBlue
+        .Value = 5
+    End With
+
+    ' Step 6: Method 1 sub-heading (row 6) + table header (row 7)
+    With ws.Range("A6")
+        .Font.Size = 12
+        .Font.Bold = True
+        .Value = "Method 1: Sum the Present Value of Each Payment"
+    End With
+    ws.Range("A7").Value = "t"
+    ws.Range("B7").Value = "Payment"
+    ws.Range("C7").Value = "1/(1+r)^t"
+    ws.Range("D7").Value = "Present Value"
+    ws.Range("E7").Value = "Cumulative (pvSum)"
+    With ws.Range("A7:E7")
+        .Font.Bold = True
+        .Font.Color = vbWhite
+        .Interior.Color = RGB(31, 78, 120)     ' #1F4E78
+    End With
+
+    ' Step 7: years 1 to 5 in column A, rows 8 to 12 (data columns B:E are written later by
+    ' Th2_PV_OrdinaryAnnuity_Sum_Discounted_Payments, not by this Sub)
+    For r = 8 To 12
+        With ws.Cells(r, 1)
+            .NumberFormat = "0"
+            .Value = r - 7              ' row 8 -> t=1, row 9 -> t=2, ..., row 12 -> t=5
+        End With
+    Next r
+
+    ' Step 8: Method 2 sub-heading (row 14), label (row 15) and note (row 16). B15 itself (the
+    ' result) is left blank here - it is filled in later by Th2_PV_Excel_PV_function.
+    With ws.Range("A14")
+        .Font.Size = 12
+        .Font.Bold = True
+        .Value = "Method 2: Present Value of an Ordinary Annuity, Using Excel's " & _
+                 "PV(rate, nper, pmt) Function"
+    End With
+    With ws.Range("A15")
+        .Font.Bold = True
+        .Value = "Using Excel's PV function"
+    End With
+    With ws.Range("B15")
+        .NumberFormat = "$#,##0.00"
+        .Font.Bold = True
+        .Interior.Color = RGB(255, 242, 204)   ' #FFF2CC
+    End With
+    With ws.Range("A16")
+        .Font.Italic = True
+        .Value = "NOTE: the pmt parameter must be entered as a NEGATIVE number (negative " & _
+                 "annual payment), so the resulting PV comes out positive - same sign " & _
+                 "convention used in the Future Value (FV) function."
+    End With
+
+    ' Step 9: Method 3 sub-heading (row 18), label (row 19) and two notes (rows 20-21). B19 itself
+    ' is left blank here - it is filled in later by Th2_PV_Excel_NPV_function.
+    With ws.Range("A18")
+        .Font.Size = 12
+        .Font.Bold = True
+        .Value = "Method 3: Discount the 1st Payment 1 Period, the 2nd 2 Periods, etc., " & _
+                 "Using Excel's NPV(rate, values) Function"
+    End With
+    With ws.Range("A19")
+        .Font.Bold = True
+        .Value = "Using Excel's NPV function"
+    End With
+    With ws.Range("B19")
+        .NumberFormat = "$#,##0.00"
+        .Font.Bold = True
+        .Interior.Color = RGB(255, 242, 204)   ' #FFF2CC
+    End With
+    With ws.Range("A20")
+        .Font.Italic = True
+        .Value = "NOTE #1: the NPV function works here because the first payment arrives at " & _
+                 "the end of year 1 (not year 0)."
+    End With
+    With ws.Range("A21")
+        .Font.Italic = True
+        .Value = "NOTE #2: the NPV function accepts a series of DIFFERENT payments (the PV " & _
+                 "function only accepts EQUAL payments)."
+    End With
+
+    ws.Columns("A:E").AutoFit
+
+    MsgBox "Input cells created on sheet '" & SHEET_NAME & "'." & vbCrLf & _
+           "Now click buttons #2, #3 and #4 to calculate the Present Value with each method.", _
+           vbInformation, "AddInputCells"
+
+End Sub
+
+'------------------------------------------------------------------------------
+' 4.2b) Sub: Th2_PV_OrdinaryAnnuity_Sum_Discounted_Payments (Method 1)
+'------------------------------------------------------------------------------
+' Assigned to Button #2 ("Calculate PV for Ordinary Annuity - Sum Discounted Payments").
+' Fills in the Method 1 table (B8:E12): for each of the 5 payments, writes its discount factor,
+' its present value, and the running (cumulative) sum of the present values - the LAST row's
+' cumulative value is the Present Value of the whole annuity. Reads the payment and the rate from
+' the input cells (B2, B3), and the row count (5) from the number of years (B4).
+Sub Th2_PV_OrdinaryAnnuity_Sum_Discounted_Payments()
+
+    Dim ws As Worksheet
+    ' [VAR-COUNTER] r: the worksheet row being processed (8 to 7 + nYears).
+    Dim r As Long
+    ' [VAR-RESULT] nYears: number of payments, read from B4 (5 by default).
+    Dim nYears As Long
+    ' [VAR-RESULT] t, factor, pv: this row's year number, discount factor and present value -
+    ' only used here to build the Debug.Print trace (the worksheet itself gets real formulas).
+    Dim t As Long, factor As Double, pv As Double
+    ' [VAR-ACCUMULATOR] pvSum: running total of the present values, printed alongside each row.
+    Dim pvSum As Double
+
+    Set ws = ThisWorkbook.Sheets(SHEET_NAME)
+    nYears = ws.Range("B4").Value
+
+    pvSum = 0
+
+    Debug.Print "t | Payment | 1/(1+r)^t | Present Value | Cumulative (pvSum)"
+    ' [VBA-KEYWORD] Loop of nYears passes (5 by default); each pass discounts one payment and adds
+    ' it to the running total.
+    ' RESULT (on the sheet: column C = 1/(1+r)^t, column D = B*C, column E = running sum of D),
+    ' with the default inputs ($100, 6%, 5 years):
+    ' +---+---------+------------+----------------+---------------------+
+    ' | t | Payment | 1/(1+r)^t  | Present Value  | Cumulative (pvSum)  |
+    ' +---+---------+------------+----------------+---------------------+
+    ' | 1 |  100.00 |   0.943396 |          94.34 |               94.34 |
+    ' | 2 |  100.00 |   0.889996 |          89.00 |              183.34 |
+    ' | 3 |  100.00 |   0.839619 |          83.96 |              267.30 |
+    ' | 4 |  100.00 |   0.792094 |          79.21 |              346.51 |
+    ' | 5 |  100.00 |   0.747258 |          74.73 |              421.24 |
+    ' +---+---------+------------+----------------+---------------------+
+    For r = 8 To 7 + nYears
+
+        t = ws.Cells(r, 1).Value                               ' column A: 1, 2, 3, 4, 5
+        factor = 1 / (1 + ws.Range("B3").Value) ^ t
+        pv = ws.Range("B2").Value * factor
+        pvSum = pvSum + pv
+
+        ' Column B: the payment, same every row - written as a real formula so it always matches
+        ' the "Annual payment" input cell.
+        With ws.Cells(r, 2)
+            .NumberFormat = "#,##0.00"
+            .FormulaR1C1 = "=R2C2"
+        End With
+
+        ' Column C: the discount factor 1/(1+r)^t, where r = B3 (absolute) and t = this row's
+        ' column A value (relative).
+        With ws.Cells(r, 3)
+            .NumberFormat = "0.000000"
+            .FormulaR1C1 = "=1/(1+R3C2)^RC1"
+        End With
+
+        ' Column D: the present value of this one payment = column B x column C, both in the same
+        ' row (relative references).
+        With ws.Cells(r, 4)
+            .NumberFormat = "#,##0.00"
+            .FormulaR1C1 = "=RC2*RC3"
+        End With
+
+        ' Column E: running cumulative sum of column D. The first row (r = 8) has no row above it
+        ' to add, so it simply copies D8; every later row adds the cell above it (R[-1]C) to the
+        ' cell to its left (RC[-1]).
+        With ws.Cells(r, 5)
+            .NumberFormat = "#,##0.00"
+            If r = 8 Then
+                .FormulaR1C1 = "=RC[-1]"
+            Else
+                .FormulaR1C1 = "=R[-1]C+RC[-1]"
+            End If
+        End With
+
+        ' [VBA-FUNCTION] Prints the finished row, re-using the Th2_I / Th2_N helper functions.
+        Debug.Print Th2_I(t, 1) & " | " & Th2_N(ws.Range("B2").Value, 7) & " | " & _
+                    Th2_N(factor, 10) & " | " & Th2_N(pv, 14) & " | " & Th2_N(pvSum, 19)
+
+    Next r
+
+    ws.Columns("A:E").AutoFit
+
+    MsgBox "Method 1 table calculated on sheet '" & SHEET_NAME & "'." & vbCrLf & _
+           "The Present Value of the annuity is the last row's Cumulative value: " & _
+           Format(pvSum, "$#,##0.00") & vbCrLf & _
+           "Open the Immediate Window (Ctrl+G) to see the trace.", _
+           vbInformation, "Th2_PV_OrdinaryAnnuity_Sum_Discounted_Payments"
+
+End Sub
+
+'------------------------------------------------------------------------------
+' 4.2c) Sub: Th2_PV_Excel_PV_function (Method 2)
+'------------------------------------------------------------------------------
+' Assigned to Button #3 ("Calculate PV for Ordinary Annuity - PV function").
+' Calls Excel's own PV() function from VBA (through Application.WorksheetFunction), instead of
+' summing the discounted payments by hand as Method 1 does, and writes the resulting NUMBER into
+' B15 (not a cell formula - this Sub's whole point is to show PV() being called from VBA code).
+Sub Th2_PV_Excel_PV_function()
+
+    Dim ws As Worksheet
+    ' [VAR-VALUE] rate, nYears, payment: read from the input cells (B3, B4, B2).
+    Dim rate As Double, nYears As Long, payment As Double
+    ' [VAR-RESULT] pvFunction: the Present Value returned by Excel's PV() function.
+    Dim pvFunction As Double
+
+    Set ws = ThisWorkbook.Sheets(SHEET_NAME)
+    rate = ws.Range("B3").Value
+    nYears = ws.Range("B4").Value
+    payment = ws.Range("B2").Value
+
+    ' [EXCEL-FUNCTION] PV(rate, nper, pmt): present value of an ordinary annuity.
+    '   pmt must be entered as -payment (negative), so the function returns a positive PV - the
+    '   same sign convention Excel's FV() function uses (see the note in cell A16).
+    pvFunction = Application.WorksheetFunction.PV(rate, nYears, -payment)
+
+    ws.Range("B15").Value = pvFunction
+
+    Debug.Print "PV function (Method 2): " & Format(pvFunction, "$#,##0.00")
+
+    MsgBox "Present Value (Method 2, Excel's PV function) written to cell B15: " & _
+           Format(pvFunction, "$#,##0.00"), vbInformation, "Th2_PV_Excel_PV_function"
+
+End Sub
+
+'------------------------------------------------------------------------------
+' 4.2d) Sub: Th2_PV_Excel_NPV_function (Method 3)
+'------------------------------------------------------------------------------
+' Assigned to Button #4 ("Calculate PV for Ordinary Annuity - NPV function").
+' Calls Excel's own NPV() function from VBA, this time passing it an ARRAY of cash flows (built
+' here in memory, one equal payment per year) instead of a single payment amount - this is why
+' NPV can handle a series of DIFFERENT payments, while PV() only works for EQUAL payments.
+Sub Th2_PV_Excel_NPV_function()
+
+    Dim ws As Worksheet
+    ' [VAR-VALUE] rate, nYears, payment: read from the input cells (B3, B4, B2).
+    Dim rate As Double, nYears As Long, payment As Double
+    ' [VAR-COUNTER] t: position inside the payments array.
+    Dim t As Long
+    ' [VAR-LIST] payments(): the cash-flow array that Excel's NPV function needs - one entry per
+    ' year, ReDim'd to the current number of years (5 by default) instead of a fixed Dim(1 To 5),
+    ' so it still works correctly if you change the "Number of years" input cell.
+    Dim payments() As Double
+    ' [VAR-RESULT] pvNPV: the Present Value returned by Excel's NPV() function.
+    Dim pvNPV As Double
+
+    Set ws = ThisWorkbook.Sheets(SHEET_NAME)
+    rate = ws.Range("B3").Value
+    nYears = ws.Range("B4").Value
+    payment = ws.Range("B2").Value
+
+    ReDim payments(1 To nYears)
+    ' [VBA-KEYWORD] Loop that fills the array with nYears equal payments.
+    For t = 1 To nYears
+        payments(t) = payment
+    Next t
+
+    ' [EXCEL-FUNCTION] NPV(rate, values): discounts the 1st value 1 period, the 2nd value 2
+    '   periods, and so on. It works here because the first payment arrives at the end of year 1
+    '   (see NOTE #1 in cell A20), and it accepts different payments, unlike PV() (see NOTE #2 in
+    '   cell A21) - even though, in this exercise, all 5 payments happen to be equal.
+    pvNPV = Application.WorksheetFunction.NPV(rate, payments)
+
+    ws.Range("B19").Value = pvNPV
+
+    Debug.Print "NPV function (Method 3): " & Format(pvNPV, "$#,##0.00")
+
+    MsgBox "Present Value (Method 3, Excel's NPV function) written to cell B19: " & _
+           Format(pvNPV, "$#,##0.00"), vbInformation, "Th2_PV_Excel_NPV_function"
+
+End Sub
+
+'==============================================================================
+' 4.4) ADDITIONAL NOTES > HOW TO READ THIS CODE
+'==============================================================================
+' Before each line of code there is a comment explaining WHAT it does and WHY.
+' Each comment starts with a tag [IN BRACKETS] that says WHAT that thing IS:
+'
+'   [VAR-VALUE]        A variable I created that stores a DATA POINT of the
+'                      problem (a fixed input number).
+'   [VAR-RESULT]       A variable I created that stores the RESULT of a
+'                      formula or calculation.
+'   [VAR-COUNTER]      A variable I created that COUNTS the passes of a loop
+'                      (i, j, yr...).
+'   [VAR-ACCUMULATOR]  A variable I created that keeps ADDING values together
+'                      inside a loop.
+'   [VAR-LIST]         A variable I created that stores a LIST of values
+'                      (an array).
+'   [PARAMETER]        An INPUT value of a function I created (passed in by
+'                      whoever calls it).
+'   [MY-FUNCTION]      A Sub or Function I CREATED MYSELF (it does not exist
+'                      natively in Excel or in VBA).
+'   [EXCEL-FUNCTION]   A NATIVE EXCEL function, used from VBA through
+'                      Application.WorksheetFunction.
+'   [VBA-FUNCTION]     A NATIVE VBA function (Format, Array, LBound, UBound,
+'                      CStr...).
+'   [VBA-KEYWORD]      A reserved word of the VBA language (Dim, For, If,
+'                      Sub, End Sub...).
+'
+' IMPORTANT - "VARIABLES THAT STORE FORMULAS"
+'   In VBA, a variable NEVER stores a formula itself; it stores the NUMBER
+'   that results from evaluating that formula at that moment. That is why I
+'   call them [VAR-RESULT]. If you change an input, you must re-run the
+'   macro to recalculate it (unlike an Excel cell, which recalculates on
+'   its own).
+'
+' VISUAL EXPLANATIONS
+'   Wherever a loop calculates several values that are later combined, a TRACE box appears: one
+'   row per pass of the loop, showing the accumulator's value on that pass.
+'
+' SYNTAX USED IN THIS MACRO
+'   - Application.WorksheetFunction.PV / .NPV: calls one of Excel's own built-in financial
+'     functions directly from VBA code, exactly as if you had typed =PV(...) or =NPV(...) into a
+'     cell - the result comes back as a plain number into your VBA variable, not as a live cell
+'     formula. This is the key difference from Method 1: Method 1 writes real =... formulas you
+'     can click on and audit in the grid; Methods 2 and 3 show how to call the SAME Excel
+'     functions programmatically, which is useful when a macro needs the number for something
+'     else (another calculation, a MsgBox, a report), not just to display it in one cell.
+'   - Fixed-size array, declared directly in Dim: in the earlier files of this chapter, arrays
+'     were built with the Array(...) function (which returns a Variant). Here, Dim/ReDim
+'     payments(1 To nYears) As Double declares an array of a SPECIFIC numeric type (Double) and a
+'     specific size up front - a second, equally common way to create an array in VBA.
+'   - ReDim:                          resizes an array declared with Dim payments() As Double
+'     (empty parentheses) once the needed size (nYears) is known at run time, instead of a fixed
+'     Dim payments(1 To 5) that could never hold a different number of years
+'   - Arithmetic operators:            /  and  ^  (division and exponentiation, used together in
+'     the discount factor 1 / (1 + r) ^ t)
+'   - Worksheet references:           ThisWorkbook.Sheets("PV_Annuity_ThreeMethods").Range("B4")
+'   - Reading/writing cell values:    Range("B2").Value
+'   - Cell locking with $ in formulas: $B$2, $B$3 (absolute references to the payment and rate
+'     cells, so the same formula text works for every row of the Method 1 table)
+'   - R1C1 formula notation:          Range.FormulaR1C1 = "=1/(1+R3C2)^RC1"
+'     R3C2 = absolute reference to B3 (fixed row+column); RC1 = relative reference to column A,
+'     SAME row as the formula cell
+'   - Relative row/column offsets:    Range.FormulaR1C1 = "=R[-1]C+RC[-1]"
+'     R[-1]C = the cell directly ABOVE this one, same column; RC[-1] = the cell directly to the
+'     LEFT of this one, same row - together they build a "running total" formula
+'   - Conditional formula choice:     If r = 8 Then ... Else ... End If (the FIRST row of the
+'     cumulative column uses a simpler formula than every later row)
+'   - Font/fill formatting:           .Font.Bold, .Font.Italic, .Font.Color = vbBlue/vbWhite,
+'                                      .Interior.Color = RGB(31, 78, 120)
+'   - Number formatting:               .NumberFormat = "#,##0.00" / "0%" / "0" / "0.000000"
+'   - On Error Resume Next / On Error GoTo 0: used to test whether a worksheet already exists
+'     (by trying to Set it and catching the error) without the macro crashing if it doesn't
+'   - For...Next loop with a counter variable: used to populate column A with the numbers 1 to
+'     nYears, to fill the payments() array, and to write every row of the Method 1 table
+'   - String concatenation with &:    Th2_I(t, 1) & " | " & Th2_N(pv, 14) & ...
+'   - Format():                       Format(pvFunction, "$#,##0.00") - turns a number into text
+'     with a currency sign, thousands separator and 2 decimals, for the Debug.Print and MsgBox
+'     lines
+'   - MsgBox:                         shows a confirmation message once a Sub finishes running
+'   - Debug.Print:                    writes a line of text to the Immediate Window (Ctrl+G),
+'     used here purely as an extra trace/audit view alongside the real worksheet output
+'==============================================================================
+
