@@ -1,0 +1,252 @@
+'==============================================================================
+' 1) MODULE, TOPIC, FILE
+'==============================================================================
+' MODULE: modPV_DiscountRateVaries
+' TOPIC:  Financial Mathematics - Time Value of Money - Present Value (PV) calculation when Discount Rate Varies
+' FILE:   PV_DiscountRateVaries.xlsx / .xlsm
+'==============================================================================
+'
+' 2) DEFINITION, EXERCISE, INTERPRETATION
+'==============================================================================
+' DEFINITION
+'   The present value (PV) of $X received in n years at discount rate r is PV = X / (1 + r)^n.
+'   The interest rate r is also called the discount rate.
+'
+' EXERCISE
+'   Calculate the present value (PV) of $100 to be received in 3 years' time, assuming the interest rate the bank pays on savings accounts varies.
+' 
+' Interpretation: 
+'    The present value (PV) decreases when the discount rates increases.
+'    How much is the anticipated future payment worth today when discount rates varies?
+'    For a 6% interest rate, if we deposit $83.96 in the bank today at 6% interest, in 3 years we will have $100.
+'
+'==============================================================================
+' 3) SUMMARY OF STEPS TO RUN THIS MACRO
+'==============================================================================
+' 1. Open a new Excel workbook.
+' 2. Enable the Developer tab (File > Options > Customize Ribbon > check "Developer").
+' 3. Open the VBA editor: Alt+F11 (or Developer tab > Code section > Visual Basic button).
+' 4. Insert a Standard Module by right-clicking on the "VBA Project (Book1)" > Insert > Module,
+'    then copy/paste this entire code (modFV_TimingOfDeposits).
+' 5. Go back to the spreadsheet by clicking Alt+F11 (or click on the Excel icon under menu File,
+'    top left) > Insert TWO Form Control buttons (Developer tab > Controls section > Insert >
+'    Form Controls > Button). For each button: click the rectangular Button control, then
+'    click-and-drag on the sheet to draw it.
+'       - Button #1: right-click > Assign Macro > select AddInputCells > OK
+'                    right-click > Edit Text (to rename button) > type "Add Input Cells"
+'       - Button #2: right-click > Assign Macro > select Th2_PV_3-Yr_6% > OK
+'                    right-click > Edit Text (to rename button) > type "Calculate PV for 3-Yr at 6%"
+'       - Button #3: right-click > Assign Macro > select Th2_PV_vs_DiscountRate > OK
+'                    right-click > Edit Text (to rename button) > type "Calculate PV Table vs DiscountRate"
+' 6. Save the file as a Macro-Enabled Workbook (.xlsm).
+' 7. Click new button "Add Input Cells" first -
+'    this builds the labels, the initial deposit, the three interest rates, and the table headers.
+' 8. Click new button "Calculate FV Table Timing of Deposits" -
+'    this fills in the Future Value table on the sheet (A8:A28) and also prints the same numbers
+'    as a trace table in the Immediate Window (View > Immediate Window, or Ctrl+G).
+'
+'==============================================================================
+' 4) VBA CODE
+'==============================================================================
+
+Option Explicit
+
+' Worksheet-level constant: change here if you rename the sheet
+Private Const SHEET_NAME As String = "PV_DiscountRateVaries"
+
+'------------------------------------------------------------------------------
+' 4.1) OPTION EXPLICIT, Th1_... FUNCTIONS
+'------------------------------------------------------------------------------
+Option Explicit
+
+' [PALABRA-VBA] Option Explicit: obliga a declarar cada variable con Dim antes de usarla.
+' Asi, si escribo mal el nombre de una variable, VBA avisa en vez de crear una nueva por error.
+
+' [FUNC-MIA] Th2_N: Function creada por mi (helper de impresion): 
+'    numero con comas y 2 decimales, alineado a la derecha.
+' [PARAMETRO] 
+'   x: el numero. 
+'   w: ancho total del campo en caracteres.
+Function Th2_N(ByVal x As Double, ByVal w As Integer) As String
+    ' [FUNC-VBA] Format da el texto, Space$(w) crea w espacios y Right$(texto, w) conserva los w caracteres de la derecha.
+    Th2_N = Right$(Space$(w) & Format(x, "#,##0.00"), w)
+End Function
+
+' [FUNC-MIA] Th2_I: igual que Th2_N pero para enteros.
+Function Th2_I(ByVal x As Long, ByVal w As Integer) As String
+    Th2_I = Right$(Space$(w) & CStr(x), w)
+End Function
+
+' [FUNC-MIA] Th2_NPV_At: Function creada por mi. 
+'    Valor presente neto de un arreglo de flujos, cuando el PRIMER elemento ocurre en el tiempo 0 (sin descuento), el segundo en el tiempo 1, etc.
+' [PARAMETRO] 
+'   rate: tasa de descuento. 
+'   cf(): arreglo de flujos de caja (ByRef = no copia el arreglo, lo usa directo).
+'   Es lo que la hoja del libro calcula con =C5+NPV(rate, C6:C10): el flujo del tiempo 0 va SIN descontar.
+Function Th2_NPV_At(ByVal rate As Double, ByRef cf() As Double) As Double
+    ' [VAR-CONTADOR] t: posicion dentro del arreglo. 
+    ' [VAR-ACUMULADOR] total: suma de los flujos descontados.
+    Dim t As Integer
+    Dim total As Double
+    total = 0
+    ' [FUNC-VBA] LBound/UBound: primera y ultima posicion del arreglo (funciona sea 0-based o 1-based).
+    For t = LBound(cf) To UBound(cf)
+        ' [VAR-ACUMULADOR] total = total + flujo / (1+rate)^(periodos desde el inicio). 
+        ' Para el primer elemento el exponente es 0, asi que su factor es 1 (no se descuenta).
+        total = total + cf(t) / (1 + rate) ^ (t - LBound(cf))
+    Next t
+    ' [PALABRA-VBA] El valor se devuelve asignandolo al nombre de la funcion.
+    Th2_NPV_At = total
+End Function
+
+' [FUNC-MIA] Th2_IRR_Bisection: Function creada por mi. 
+'    Calcula la TIR por BISECCION (sin la funcion IRR de Excel).
+'    Idea: la TIR es la tasa donde el NPV cruza de positivo a negativo. 
+'    Se parte de un intervalo [lo, hi] donde el NPV cambia de signo y se va cortando por la mitad hasta encerrar la tasa.
+' [PARAMETRO] cf(): flujos de caja (el primero es la inversion inicial, negativa).
+Function Th2_IRR_Bisection(ByRef cf() As Double) As Double
+    ' [VAR-RESULTADO] 
+    '   lo y hi: extremos del intervalo. 
+    '   mid: punto medio. 
+    '   npvMid: NPV en el punto medio.
+    Dim lo As Double, hi As Double, mid As Double, npvMid As Double
+    ' [VAR-CONTADOR] k: cuenta las vueltas de la biseccion.
+    Dim k As Integer
+    ' [VAR-VALOR] Intervalo inicial: de 0% a 100%. 
+    '   Sirve para flujos convencionales (un pago inicial y luego cobros).
+    lo = 0
+    hi = 1
+    ' [PALABRA-VBA] 60 vueltas: cada una reduce el intervalo a la mitad (1 / 2^60 es un error despreciable).
+    For k = 1 To 60
+        mid = (lo + hi) / 2
+        ' [FUNC-MIA] Llamo a mi funcion Th2_NPV_At con la tasa de prueba.
+        npvMid = Th2_NPV_At(mid, cf)
+        ' [PALABRA-VBA] Si el NPV es positivo, la tasa de prueba es MUY BAJA: la TIR esta a la derecha (sube lo).
+        ' Si es negativo, la tasa es muy alta: la TIR esta a la izquierda (baja hi).
+        If npvMid > 0 Then
+            lo = mid
+        Else
+            hi = mid
+        End If
+    Next k
+    Th2_IRR_Bisection = (lo + hi) / 2
+End Function
+
+'------------------------------------------------------------------------------
+' INPUT CELLS for AddInputCells, in section 4.2 below
+'------------------------------------------------------------------------------
+' Worksheet name = "PV_DiscountRateVaries"
+'
+' A1 = "Present Value (PV) of $100 in 3 years when the Discount Rate Varies"
+' A2 = "Future payment (X)" 
+' B2 = 100
+' A3 = "Time of future payment (n)"
+' B3 = 3
+' A4 = "Interest rate (r)"
+' B4 = 6%
+' A5 = "Present Value (X/(1+r)^n)"
+' B5 = 
+' A7 = "Discount Rate"
+' B7 = "Present Value"
+' A8:A28 = Favor usar el procedimiento Th2_PV_vs_DiscountRate para que haga este cálculo
+' B8:B28 = Favor usar el procedimiento Th2_PV_vs_DiscountRate para que haga este cálculo
+
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' 4.2) Sub: AddInputCells
+'------------------------------------------------------------------------------
+
+
+'------------------------------------------------------------------------------
+' 4.3) Sub: Th2_PV_vs_DiscountRate (calculation procedure)
+'------------------------------------------------------------------------------
+' [FUNC-MIA] Sub creado por mi.
+Sub Th2_PV_vs_DiscountRate()
+
+    ' [VAR-LISTA] pcts: lista con las tasas de descuento de la hoja (en puntos porcentuales).
+    Dim pcts() As Variant
+    ' [VAR-CONTADOR] i: posicion en la lista. 
+    ' [VAR-RESULTADO] rate: la tasa como decimal.
+    Dim i As Integer
+    Dim rate As Double
+
+    ' [FUNC-VBA] Array(...): crea la lista de 20 tasas (0% a 10% de 1 en 1 y luego 12, 15, 18, 20, 22, 25, 30, 35, 40).
+    pcts = Array(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 18, 20, 22, 25, 30, 35, 40)
+
+    Debug.Print "Discount rate | PV of $100 in 3 years"
+    ' [PALABRA-VBA] Loop de 20 vueltas; cada una descuenta los mismos $100 con otra tasa. No hay acumulador:
+    ' cada vuelta imprime su fila. RESULTADO (en la hoja: =100/(1+A8)^3):
+    ' +---------------+-----------------------+
+    ' | Discount rate | PV of $100 in 3 years |
+    ' +---------------+-----------------------+
+    ' |            0% |                100.00 |
+    ' |            1% |                 97.06 |
+    ' |            2% |                 94.23 |
+    ' |            3% |                 91.51 |
+    ' |            4% |                 88.90 |
+    ' |            5% |                 86.38 |
+    ' |            6% |                 83.96 |
+    ' |            7% |                 81.63 |
+    ' |            8% |                 79.38 |
+    ' |            9% |                 77.22 |
+    ' |           10% |                 75.13 |
+    ' |           12% |                 71.18 |
+    ' |           15% |                 65.75 |
+    ' |           18% |                 60.86 |
+    ' |           20% |                 57.87 |
+    ' |           22% |                 55.07 |
+    ' |           25% |                 51.20 |
+    ' |           30% |                 45.52 |
+    ' |           35% |                 40.64 |
+    ' |           40% |                 36.44 |
+    ' +---------------+-----------------------+
+    For i = LBound(pcts) To UBound(pcts)
+        ' [VAR-RESULTADO] rate = tasa en porcentaje / 100 (ej. 6 -> 0.06).
+        rate = pcts(i) / 100
+        Debug.Print Th2_I(pcts(i), 6) & "%        | " & Th2_N(100 / (1 + rate) ^ 3, 8)
+    Next i
+
+End Sub
+
+'==============================================================================
+' 4.4) ADDITIONAL NOTES > HOW TO READ THIS CODE
+'==============================================================================
+' Before each line of code there is a comment explaining WHAT it does and WHY.
+' Each comment starts with a tag [IN BRACKETS] that says WHAT that thing IS:
+'
+'   [VAR-VALUE]        A variable I created that stores a DATA POINT of the
+'                      problem (a fixed input number).
+'   [VAR-RESULT]       A variable I created that stores the RESULT of a
+'                      formula or calculation.
+'   [VAR-COUNTER]      A variable I created that COUNTS the passes of a loop
+'                      (i, j, yr...).
+'   [VAR-ACCUMULATOR]  A variable I created that keeps ADDING values together
+'                      inside a loop.
+'   [VAR-LIST]         A variable I created that stores a LIST of values
+'                      (an array).
+'   [PARAMETER]        An INPUT value of a function I created (passed in by
+'                      whoever calls it).
+'   [MY-FUNCTION]      A Sub or Function I CREATED MYSELF (it does not exist
+'                      natively in Excel or in VBA).
+'   [EXCEL-FUNCTION]   A NATIVE EXCEL function, used from VBA through
+'                      Application.WorksheetFunction.
+'   [VBA-FUNCTION]     A NATIVE VBA function (Format, Array, LBound, UBound,
+'                      CStr...).
+'   [VBA-KEYWORD]      A reserved word of the VBA language (Dim, For, If,
+'                      Sub, End Sub...).
+'
+' IMPORTANT - "VARIABLES THAT STORE FORMULAS"
+'   In VBA, a variable NEVER stores a formula itself; it stores the NUMBER
+'   that results from evaluating that formula at that moment. That is why I
+'   call them [VAR-RESULT]. If you change an input, you must re-run the
+'   macro to recalculate it (unlike an Excel cell, which recalculates on
+'   its own).
+'
+' VISUAL EXPLANATIONS
+'   Wherever a loop calculates several values that are later combined, a TRACE box appears: one
+'   row per pass of the loop, showing the accumulator's value on that pass.
+'
+' SYNTAX USED IN THIS MACRO
+'
+'==============================================================================
