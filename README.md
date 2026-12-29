@@ -31,7 +31,7 @@ To resolve Excel's message "SECURITY RISK: Microsoft has blocked macros from run
 
 ## 📁 Folder 1 — Future Value
 
-| # | Topic | File | Description |
+| # | Topic | File |
 |---|---|---|---|
 | 1 | [Calculating the Future Value for a single $100 deposit at Three Different Interest Rates](https://github.com/arieferencz/VBA_Excel-Financial-Mathematics-Applications/blob/main/Time-Value-of-Money/1_modFV_ThreeRates) | VBA code |
 | 1 | [Calculating the Future Value for a single $100 deposit at Three Different Interest Rates](https://github.com/arieferencz/VBA_Excel-Financial-Mathematics-Applications/blob/main/Time-Value-of-Money/1_FV_Three_Rates.xlsm) | Excel Spreadsheet: Output of the macro |
