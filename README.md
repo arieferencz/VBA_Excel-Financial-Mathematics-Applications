@@ -29,7 +29,7 @@ To resolve Excel's message "SECURITY RISK: Microsoft has blocked macros from run
 
 ---
 
-## 📁 Folder 1 — Future Value
+## 📁 Folder 1 — Time Value of Money
 
 | # | Topic | File |
 |---|---|---|
