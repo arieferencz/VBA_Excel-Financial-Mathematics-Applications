@@ -43,7 +43,8 @@ To resolve Excel's message "SECURITY RISK: Microsoft has blocked macros from run
 | 4 | [Calculate the present value (PV) of a 5-year annuity of equal payments, using 3 methods (sum of discounted payments, Excel PV function, Excel NPV function)](https://github.com/arieferencz/VBA_Excel-Financial-Mathematics-Applications/blob/main/Time-Value-of-Money/4_PV_Annuity_ThreeMethods.xlsm) | Excel Spreadsheet |
 | 5 | [Calculate the present value (PV) of a 5-year annuity of unequal payments, using 2 methods (sum of discounted payments, Excel NPV function)](https://github.com/arieferencz/VBA_Excel-Financial-Mathematics-Applications/blob/main/Time-Value-of-Money/5_modPV_Series_UnequalPayments) | VBA code |
 | 5 | [Calculate the present value (PV) of a 5-year annuity of unequal payments, using 2 methods (sum of discounted payments, Excel NPV function)](https://github.com/arieferencz/VBA_Excel-Financial-Mathematics-Applications/blob/main/Time-Value-of-Money/5_PV_Series_UnequalPayments.xlsm) | Excel Spreadsheet |
-
+| 6 | [Calculating the Net Present Value (NPV) of an investment, the Discount Rate that makes the NPV = 0, and the IRR that makes the NPV = 0 using the Bisection Method](https://github.com/arieferencz/VBA_Excel-Financial-Mathematics-Applications/blob/main/Time-Value-of-Money/5_modPV_Series_UnequalPayments) | VBA code | 
+| 6 | [Calculating the Net Present Value (NPV) of an investment, the Discount Rate that makes the NPV = 0, and the IRR that makes the NPV = 0 using the Bisection Method](https://github.com/arieferencz/VBA_Excel-Financial-Mathematics-Applications/blob/main/Time-Value-of-Money/5_PV_Series_UnequalPayments.xlsm) | Excel Spreadsheet |
 
 ---
 
