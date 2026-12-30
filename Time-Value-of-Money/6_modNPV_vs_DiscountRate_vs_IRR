@@ -1,0 +1,768 @@
+'==============================================================================
+' 1) MODULE, TOPIC, FILE
+'==============================================================================
+' MODULE: modNPV_vs_DiscountRate_vs_IRR
+' TOPIC:  Financial Mathematics - Time Value of Money - For ONE investment: Net Present Value
+'         (NPV) of an investment, calculating the Discount Rate that makes the NPV = 0, and
+'         calculating the IRR that makes the NPV = 0 using the Bisection Method.
+' FILE:   NPV_vs_DiscountRate_vs_IRR.xlsx / .xlsm
+'==============================================================================
+'
+' 2) DEFINITION, EXERCISE, INTERPRETATION
+'==============================================================================
+' DEFINITION
+'   The net present value (NPV) of a series of cash flows is used to make investment decisions.
+'   An investment with a positive NPV is a good investment, and an investment with a negative NPV
+'   is a bad investment (in comparison to a discount rate). A zero NPV indicates that the future
+'   cash flows of an investment compensate us for the investment's initial cost.
+'
+' DEFINITION
+'   The Internal Rate of Return (IRR) of a series of cash flows is the discount rate that sets
+'   the NPV of the cash flows equal to zero. The IRR is the compound interest rate you earn on an
+'   investment.
+'
+' EXERCISES
+'   (1) Calculate the net present value (NPV) of an investment (with the values below) to
+'       determine if we should undertake the investment, using two methods (sum of discounted
+'       payments, Excel's NPV function).
+'   (2) Calculate the discount rate that makes the NPV of the investment equal to zero.
+'   (3) Calculate the IRR that makes the NPV = 0, using the Bisection Method.
+'
+' INTERPRETATION
+'   Since the NPV of this series of cash flows is positive, we decide to undertake this
+'   investment.
+'
+' INTERPRETATION
+'   NPV is zero at the IRR, equal to 6.6965%. The NPV is positive below this IRR, and negative
+'   above it. The higher the discount rate, the lower the NPV. If the bank paid exactly the IRR
+'   (6.6965%), the amount you would have to save today to fund each future payment adds up to
+'   EXACTLY the cost of the investment ($800).
+'
+' NOTE
+'   Excel's NPV function discounts the first value one period, so the time-0 payment of -800 must
+'   be ADDED outside the function: =NPV(rate, future flows) + InitialCost.
+'
+' INTERPRETATION
+'   Excel's IRR function finds the IRR by trial and error. For exercise (3), we do the same trial
+'   and error to find the IRR that makes the NPV = 0, using the Bisection Method.
+'
+'==============================================================================
+' 3) SUMMARY OF STEPS TO RUN THIS MACRO
+'==============================================================================
+' 1. Open a new Excel workbook.
+' 2. Enable the Developer tab (File > Options > Customize Ribbon > check "Developer").
+' 3. Open the VBA editor: Alt+F11 (or Developer tab > Code section > Visual Basic button).
+' 4. Insert a Standard Module by right-clicking on the "VBA Project (Book1)" > Insert > Module,
+'    then copy/paste this entire code (modNPV_vs_DiscountRate_vs_IRR).
+' 5. Go back to the spreadsheet by clicking Alt+F11 (or click on the Excel icon under menu File,
+'    top left) > Insert FOUR Form Control buttons (Developer tab > Controls section > Insert >
+'    Form Controls > Button). For each button: click the rectangular Button control, then
+'    click-and-drag on the sheet to draw it.
+'       - Button #1: right-click > Assign Macro > select AddInputCells_One_Investment > OK
+'                    right-click > Edit Text (to rename button) > type "Add Input Cells"
+'       - Button #2: right-click > Assign Macro > select Th2_NPV_One_Investment > OK
+'                    right-click > Edit Text (to rename button) > type
+'                    "Calculate NPV - Sum of Present Values & Excel's NPV Function"
+'       - Button #3: right-click > Assign Macro > select Th2_NPV_vs_DiscountRate_One_Investment > OK
+'                    right-click > Edit Text (to rename button) > type
+'                    "Calculate NPV vs Discount Rate (and IRR)"
+'       - Button #4: right-click > Assign Macro > select Th2_IRR_Bisection_One_Investment > OK
+'                    right-click > Edit Text (to rename button) > type
+'                    "Calculate IRR Using the Bisection Method"
+' 6. Save the file as a Macro-Enabled Workbook (.xlsm).
+' 7. Click new button "Add Input Cells" first -
+'    this builds the labels, the interest rate, the initial cost and the five future payments,
+'    the three sub-headings, their column headers, and the column widths/spacer columns. It does
+'    NOT calculate anything - that is done by the three buttons below.
+' 8. Click new buttons #2, #3, #4, in any order -
+'    - Button #2 fills in the Method 1 table (C6:E11) plus the two summary cells F12 and F13.
+'    - Button #3 fills in the Discount-Rate-vs-NPV table (I6:J23), including the IRR row (I13).
+'    - Button #4 fills in the Bisection trace table (L6:P30).
+'    All three also print their own trace to the Immediate Window (View > Immediate Window, or
+'    Ctrl+G).
+'
+'==============================================================================
+' 4) VBA CODE
+'==============================================================================
+
+Option Explicit
+
+' Worksheet-level constants: change here if you rename the sheet or want to show more/fewer
+' bisection iterations on the sheet.
+Private Const SHEET_NAME As String = "NPV_vs_DiscountRate_vs_IRR"
+Private Const BISECTION_ROWS_TO_SHOW As Long = 25   ' rows L6:P30 by default
+
+'------------------------------------------------------------------------------
+' 4.1) OPTION EXPLICIT, Th2_... FUNCTIONS
+'------------------------------------------------------------------------------
+' [VBA-KEYWORD] Option Explicit: forces every variable to be declared with Dim
+' before it is used. This way, if I misspell a variable name, VBA raises an
+' error instead of silently creating a new (empty) variable by mistake.
+' (Declared once, at the top of the module - see line above section 4.1.)
+
+' [MY-FUNCTION] Th2_N: helper function I created (for printing to the
+'   Immediate Window). Converts a number into text with thousands separators
+'   and 2 decimals, RIGHT-ALIGNED to a fixed width, so the table's columns
+'   line up when printed.
+' [PARAMETER]
+'   x: the number to print.
+'   w: the total width, in characters.
+Private Function Th2_N(ByVal x As Double, ByVal w As Integer) As String
+    ' [VBA-FUNCTION] Format(x, "#,##0.00") returns the formatted text;
+    '   Space$(w) creates a string of w spaces; & concatenates text;
+    '   Right$(text, w) keeps only the rightmost w characters (so the
+    '   number ends up right-aligned inside a column of width w).
+    Th2_N = Right$(Space$(w) & Format(x, "#,##0.00"), w)
+End Function
+
+' [MY-FUNCTION] Th2_I: same idea as Th2_N, but for whole numbers
+'   (years, counters) - no decimals.
+Private Function Th2_I(ByVal x As Long, ByVal w As Integer) As String
+    ' [VBA-FUNCTION] CStr converts the number into text.
+    Th2_I = Right$(Space$(w) & CStr(x), w)
+End Function
+
+' [MY-FUNCTION] Th2_NPV_At: net present value of a cash-flow array, when the FIRST element
+'   occurs at time 0 (no discount), the second at time 1, and so on. This is what the worksheet
+'   calculates with =C5+NPV(rate, C6:C10): the time-0 flow is NOT discounted by the formula and
+'   must be added on its own - this function does both steps in a single call.
+' [PARAMETER]
+'   rate: the discount rate.
+'   cf(): the cash-flow array (ByRef = not copied, used directly).
+' USED BY: Th2_NPV_vs_DiscountRate_One_Investment (section 4.2c) and Th2_IRR_Bisection (below).
+Private Function Th2_NPV_At(ByVal rate As Double, ByRef cf() As Double) As Double
+    ' [VAR-COUNTER] t: position within the array.
+    ' [VAR-ACCUMULATOR] total: sum of the discounted cash flows.
+    Dim t As Integer
+    Dim total As Double
+    total = 0
+    ' [VBA-FUNCTION] LBound/UBound: first and last position of the array (works whether it is
+    ' 0-based or 1-based).
+    For t = LBound(cf) To UBound(cf)
+        ' [VAR-ACCUMULATOR] total = total + cash flow / (1+rate)^(periods since the start).
+        ' For the first element the exponent is 0, so its factor is 1 (not discounted).
+        total = total + cf(t) / (1 + rate) ^ (t - LBound(cf))
+    Next t
+    ' [VBA-KEYWORD] The value is returned by assigning it to the function's own name.
+    Th2_NPV_At = total
+End Function
+
+' [MY-FUNCTION] Th2_IRR_Bisection: calculates the IRR by BISECTION (without using Excel's own IRR
+'   function). Idea: the IRR is the rate where the NPV crosses from positive to negative. We
+'   start from an interval [lo, hi] where the NPV changes sign, and cut it in half repeatedly
+'   until the rate is boxed in tightly enough.
+' [PARAMETER] cf(): the cash flows (the first one is the initial investment, negative).
+' USED BY: Th2_IRR_Bisection_One_Investment (section 4.2d), for the final, full-precision IRR value.
+Private Function Th2_IRR_Bisection(ByRef cf() As Double) As Double
+    ' [VAR-RESULT]
+    '   lo and hi: the ends of the interval.
+    '   mid: the midpoint.
+    '   npvMid: the NPV at the midpoint.
+    Dim lo As Double, hi As Double, mid As Double, npvMid As Double
+    ' [VAR-COUNTER] k: counts the bisection passes.
+    Dim k As Integer
+    ' [VAR-VALUE] Initial interval: 0% to 100%. Works for conventional cash flows (one initial
+    ' payment, then inflows).
+    lo = 0
+    hi = 1
+    ' [VBA-KEYWORD] 60 passes: each one halves the interval (1 / 2^60 is a negligible error).
+    For k = 1 To 60
+        mid = (lo + hi) / 2
+        ' [MY-FUNCTION] Calls Th2_NPV_At with the trial rate.
+        npvMid = Th2_NPV_At(mid, cf)
+        ' [VBA-KEYWORD] If the NPV is positive, the trial rate is TOO LOW: the IRR is further
+        ' right (raise lo). If it is negative, the rate is too high: the IRR is further left
+        ' (lower hi).
+        If npvMid > 0 Then
+            lo = mid
+        Else
+            hi = mid
+        End If
+    Next k
+    Th2_IRR_Bisection = (lo + hi) / 2
+End Function
+
+'------------------------------------------------------------------------------
+' INPUT CELLS (built by AddInputCells_One_Investment, in section 4.2 below)
+'------------------------------------------------------------------------------
+' Worksheet name = "NPV_vs_DiscountRate_vs_IRR"
+'
+' A1 = "Net Present Value (NPV) of Cash Flows of an Investment"    (title)
+' A2 = "Interest rate (r)"     B2 = 5%
+' Row 3: empty row
+' A4 = "Sum of Present Values (Initial Cost + Future Payments)"    (sub-heading #1)
+' A5 = "t"   B5 = "Payment(t)"   C5 = "1/(1+rate)^t"   D5 = "Present Value"
+' E5 = "Cumulative (pvSum)"
+' A6:A11  = years 0 to 5, written by AddInputCells_One_Investment. Column A width = 14.
+' B6:B11  = payments: -800, 100, 150, 200, 250, 300, written by AddInputCells_One_Investment (editable inputs)
+' C6:E11  = written by Th2_NPV_One_Investment (section 4.2b)
+' F11 = "NPV" (a small header label, written by AddInputCells_One_Investment)
+' F12 = (written by Th2_NPV_One_Investment) "=SUM(D6:D11)"             G12 = "Sum of present values"
+' F13 = (written by Th2_NPV_One_Investment) "=NPV(B2,B7:B11)+B6"       G13 = "Using Excel's NPV function"
+' Column G width = 24. Column H = empty spacer column, width 5, filled gray (RGB 217,217,217).
+'
+' I4 = "Discount Rate Making NPV = 0"                               (sub-heading #2)
+' I5 = "Discount Rate"   J5 = "NPV"
+' I6:I23, J6:J23 = written entirely by Th2_NPV_vs_DiscountRate_One_Investment (section 4.2c): discount rates 0%
+'                  to 6% (rows 6-12), the IRR (row 13), 7% (row 14), and 8% to 16% (rows 15-23),
+'                  each with its matching NPV in column J.
+' Column I width = 19. Column J width = 13.5.
+' Column K = empty spacer column, width 5, filled gray (RGB 217,217,217).
+'
+' L4 = "IRR Using the Bisection Method"                             (sub-heading #3)
+' L5 = "k"   M5 = "lo"   N5 = "hi"   O5 = "mid"   P5 = "NPV(mid)"
+' L6:P30  = written entirely by Th2_IRR_Bisection_One_Investment (section 4.2d): one row per bisection pass
+'           (BISECTION_ROWS_TO_SHOW = 25 passes by default).
+' Column L width = 8.35. Columns M, N, O, P width = 10 each.
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' 4.2) Sub: AddInputCells_One_Investment
+'------------------------------------------------------------------------------
+' Assigned to Button #1 ("Add Input Cells").
+' Builds the worksheet title, the interest rate, the initial cost and five future payments, the
+' year numbers for the Method 1 table, and the three sub-headings with their column headers and
+' column widths. It does NOT calculate anything itself - that is done separately by the three
+' Subs below (sections 4.2b, 4.2c, 4.2d), so you can change an input and re-run only the
+' method(s) you need, without rebuilding the labels every time.
+Sub AddInputCells_One_Investment()
+
+    Dim ws As Worksheet
+    Dim r As Long
+    Dim defaultPayments As Variant
+    Dim i As Long
+
+    ' Step 1: make sure the target worksheet exists; create it if it does not.
+    On Error Resume Next
+    Set ws = ThisWorkbook.Sheets(SHEET_NAME)
+    On Error GoTo 0
+    If ws Is Nothing Then
+        Set ws = ThisWorkbook.Sheets.Add
+        ws.Name = SHEET_NAME
+    End If
+
+    ' Step 2: title (row 1)
+    With ws.Range("A1")
+        .Font.Size = 13
+        .Font.Bold = True
+        .Value = "Net Present Value (NPV) of Cash Flows of an Investment"
+    End With
+
+    ' Step 3: interest-rate label (A2) + input (B2)
+    With ws.Range("A2")
+        .Font.Bold = True
+        .Value = "Interest rate (r)"
+    End With
+    With ws.Range("B2")
+        .NumberFormat = "0%"
+        .Font.Bold = True
+        .Font.Color = vbBlue
+        .Value = 0.05
+    End With
+
+    ' Step 4: Method 1 sub-heading (row 4) + table header (row 5)
+    With ws.Range("A4")
+        .Font.Size = 12
+        .Font.Bold = True
+        .Value = "Sum of Present Values (Initial Cost + Future Payments)"
+    End With
+    ws.Range("A5").Value = "t"
+    ws.Range("B5").Value = "Payment(t)"
+    ws.Range("C5").Value = "1/(1+rate)^t"
+    ws.Range("D5").Value = "Present Value"
+    ws.Range("E5").Value = "Cumulative (pvSum)"
+    With ws.Range("A5:E5")
+        .Font.Bold = True
+        .Font.Color = vbWhite
+        .Interior.Color = RGB(31, 78, 120)     ' #1F4E78
+        .HorizontalAlignment = xlCenter
+    End With
+    ws.Columns("A").ColumnWidth = 14
+  
+
+    ' Step 5: years 0 to 5 in column A (rows 6-11), and the initial cost + five future payments in
+    ' column B (rows 6-11) - these ARE editable inputs, unlike columns C:E which are calculated
+    ' later by Th2_NPV_One_Investment.
+    defaultPayments = Array(-800, 100, 150, 200, 250, 300)
+    For i = 0 To 5
+        r = 6 + i
+        With ws.Cells(r, 1)             ' column A: 0, 1, 2, 3, 4, 5
+            .NumberFormat = "0"
+            .HorizontalAlignment = xlCenter
+            .Value = i
+        End With
+        With ws.Cells(r, 2)             ' column B: -800, 100, 150, 200, 250, 300
+            .NumberFormat = "#,##0.00"
+            .Font.Bold = True
+            .Font.Color = vbBlue
+            .Value = defaultPayments(i)
+        End With
+    Next i
+
+    ' Step 6: the small "NPV" header label (F11) and the two result-row labels (G12, G13). The
+    ' actual result VALUES (F12, F13) are written later by Th2_NPV_One_Investment.
+    With ws.Range("F11")
+        .Font.Bold = True
+        .HorizontalAlignment = xlCenter
+        .Value = "NPV"
+    End With
+    ws.Range("G12").Value = "Sum of present values"
+    ws.Range("G13").Value = "Using Excel's NPV function"
+    ws.Columns("G").ColumnWidth = 24
+
+    ' Step 7: spacer column H (empty, narrow, light gray) between the two tables.
+    ws.Columns("H").ColumnWidth = 5
+    ws.Range("H1:H25").Interior.Color = RGB(217, 217, 217)
+
+    ' Step 8: Method 2 sub-heading (I4) + table header (I5:J5). The data rows (I6:J23) are written
+    ' later by Th2_NPV_vs_DiscountRate_One_Investment.
+    With ws.Range("I4")
+        .Font.Size = 12
+        .Font.Bold = True
+        .Value = "Discount Rate Making NPV = 0"
+    End With
+    With ws.Range("I5")
+        .Font.Bold = True
+        .HorizontalAlignment = xlCenter
+        .Value = "Discount Rate"
+    End With
+    With ws.Range("J5")
+        .Font.Bold = True
+        .HorizontalAlignment = xlCenter
+        .Value = "NPV"
+    End With
+    ws.Columns("I").ColumnWidth = 19
+    ws.Columns("J").ColumnWidth = 13.5
+
+    ' Step 9: spacer column K (empty, narrow, light gray) between the two remaining tables.
+    ws.Columns("K").ColumnWidth = 5
+    ws.Range("K1:K32").Interior.Color = RGB(217, 217, 217)
+
+    ' Step 10: Method 3 sub-heading (L4) + table header (L5:P5). The data rows (L6:P30) are
+    ' written later by Th2_IRR_Bisection_One_Investment.
+    With ws.Range("L4")
+        .Font.Size = 12
+        .Font.Bold = True
+        .Value = "IRR Using the Bisection Method"
+    End With
+    ws.Range("L5").Value = "k"
+    ws.Range("M5").Value = "lo"
+    ws.Range("N5").Value = "hi"
+    ws.Range("O5").Value = "mid"
+    ws.Range("P5").Value = "NPV(mid)"
+    With ws.Range("L5:P5")
+        .Font.Bold = True
+        .HorizontalAlignment = xlCenter
+    End With
+    ws.Columns("M:P").ColumnWidth = 10
+    ws.Columns("L").ColumnWidth = 8.35
+
+    MsgBox "Input cells created on sheet '" & SHEET_NAME & "'." & vbCrLf & _
+           "Now click buttons #2, #3 and #4 (in any order) to run the three calculations.", _
+           vbInformation, "AddInputCells_One_Investment"
+
+End Sub
+
+'------------------------------------------------------------------------------
+' 4.2b) Sub: Th2_NPV_One_Investment (Method 1 - columns A to G)
+'------------------------------------------------------------------------------
+' Assigned to Button #2 ("Calculate NPV - Sum of Present Values & Excel's NPV Function").
+' Fills in C6:E11 (discount factor, present value and running cumulative sum, for t = 0 to 5
+' uniformly - at t=0 the discount factor is 1, so the initial cost's own present value is simply
+' itself; no special-casing is needed), then writes the two summary cells F12 (sum of all present
+' values) and F13 (Excel's NPV function, with the time-0 payment added back on separately).
+Sub Th2_NPV_One_Investment()
+
+    Dim ws As Worksheet
+    ' [VAR-COUNTER] r: the worksheet row being processed (6 to 11).
+    Dim r As Long
+    ' [VAR-RESULT] t, payment, factor, pv: this row's year number, payment, discount factor and
+    ' present value - only used here to build the Debug.Print trace (the worksheet itself gets
+    ' real formulas).
+    Dim t As Long, payment As Double, factor As Double, pv As Double
+    ' [VAR-ACCUMULATOR] pvSum: running total of the present values, printed alongside each row.
+    Dim pvSum As Double
+    ' [VAR-RESULT] npvSumFormula, npvExcelFormula: the two final results, read back from F12/F13
+    ' after writing their formulas, so the MsgBox can report them.
+    Dim npvSumFormula As Double, npvExcelFormula As Double
+
+    Set ws = ThisWorkbook.Sheets(SHEET_NAME)
+
+    pvSum = 0
+
+    Debug.Print "t | Payment(t) | 1/(1+rate)^t | Present Value | Cumulative (pvSum)"
+    ' [VBA-KEYWORD] Single loop, t = 0 to 5 (6 passes): discounts every cash flow, INCLUDING the
+    ' time-0 initial cost, the same way.
+    ' RESULT (on the sheet: column C = 1/(1+rate)^t, column D = B*C, column E = running sum of D),
+    ' with the default inputs (-800, 100, 150, 200, 250, 300 at 5%):
+    ' +---+------------+------------+----------------+---------------------+
+    ' | t | Payment(t) | 1/(1+rate)^t | Present Value | Cumulative (pvSum) |
+    ' +---+------------+------------+----------------+---------------------+
+    ' | 0 |   -800.00  |   1.000000 |       -800.00  |             -800.00 |
+    ' | 1 |    100.00  |   0.952381 |         95.24  |             -704.76 |
+    ' | 2 |    150.00  |   0.907029 |        136.05  |             -568.71 |
+    ' | 3 |    200.00  |   0.863838 |        172.77  |             -395.94 |
+    ' | 4 |    250.00  |   0.822702 |        205.68  |             -190.26 |
+    ' | 5 |    300.00  |   0.783526 |        235.06  |               44.79 |
+    ' +---+------------+------------+----------------+---------------------+
+    For r = 6 To 11
+
+        t = ws.Cells(r, 1).Value                               ' column A: 0, 1, 2, 3, 4, 5
+        payment = ws.Cells(r, 2).Value                          ' column B: this row's cash flow
+        factor = 1 / (1 + ws.Range("B2").Value) ^ t
+        pv = payment * factor
+        pvSum = pvSum + pv
+
+        ' Column C: the discount factor 1/(1+rate)^t, where rate = B2 (absolute) and t = this
+        ' row's column A value (relative).
+        With ws.Cells(r, 3)
+            .NumberFormat = "0.000000"
+            .FormulaR1C1 = "=1/(1+R2C2)^RC1"
+        End With
+
+        ' Column D: the present value of this one cash flow = column B x column C, both in the
+        ' same row (relative references).
+        With ws.Cells(r, 4)
+            .NumberFormat = "#,##0.00"
+            .FormulaR1C1 = "=RC2*RC3"
+        End With
+
+        ' Column E: running cumulative sum of column D. The first row (r = 6, t = 0) has no row
+        ' above it to add, so it simply copies D6; every later row adds the cell above it
+        ' (R[-1]C) to the cell to its left (RC[-1]).
+        With ws.Cells(r, 5)
+            .NumberFormat = "#,##0.00"
+            If r = 6 Then
+                .FormulaR1C1 = "=RC[-1]"
+            Else
+                .FormulaR1C1 = "=R[-1]C+RC[-1]"
+            End If
+        End With
+
+        ' [VBA-FUNCTION] Prints the finished row, re-using the Th2_I / Th2_N helper functions.
+        Debug.Print Th2_I(t, 1) & " | " & Th2_N(payment, 10) & " | " & Th2_N(factor, 12) & _
+                    " | " & Th2_N(pv, 14) & " | " & Th2_N(pvSum, 19)
+
+    Next r
+
+    ' F12: sum of ALL present values in D6:D11 (including t=0's own present value, which is just
+    ' the initial cost itself) - a plain, auditable formula that gives the total NPV directly.
+    With ws.Range("F12")
+        .NumberFormat = "$#,##0.00"
+        .Font.Bold = True
+        .Interior.Color = RGB(255, 242, 204)   ' #FFF2CC
+        .Formula = "=SUM(D6:D11)"
+    End With
+
+    ' F13: Excel's own NPV() function, applied only to the FUTURE payments (B7:B11), with the
+    ' time-0 initial cost (B6) added back on separately - see the NOTE in section 2 above.
+    With ws.Range("F13")
+        .NumberFormat = "$#,##0.00"
+        .Font.Bold = True
+        .Interior.Color = RGB(255, 242, 204)   ' #FFF2CC
+        .Formula = "=NPV(B2,B7:B11)+B6"
+    End With
+
+    npvSumFormula = ws.Range("F12").Value
+    npvExcelFormula = ws.Range("F13").Value
+
+    ws.Columns("A").ColumnWidth = 14
+    ws.Columns("B:G").AutoFit
+
+    Debug.Print ""
+    Debug.Print "NPV (sum of present values) : " & Format(npvSumFormula, "$#,##0.00")
+    Debug.Print "NPV (Excel's NPV function)  : " & Format(npvExcelFormula, "$#,##0.00")
+
+    MsgBox "Method 1 calculated on sheet '" & SHEET_NAME & "'." & vbCrLf & _
+           "NPV = " & Format(npvSumFormula, "$#,##0.00") & " (both methods agree)." & vbCrLf & _
+           "Open the Immediate Window (Ctrl+G) to see the trace.", _
+           vbInformation, "Th2_NPV_One_Investment"
+
+End Sub
+
+'------------------------------------------------------------------------------
+' 4.2c) Sub: Th2_NPV_vs_DiscountRate_One_Investment (Method 2 - columns I to J)
+'------------------------------------------------------------------------------
+' Assigned to Button #3 ("Calculate NPV vs Discount Rate (and IRR)").
+' Fills in I6:J23: the NPV of the SAME investment at 18 different discount rates (0% to 6%, then
+' the exact IRR, then 7% to 16%), so you can see the NPV cross from positive to negative right
+' around the IRR. Reads the cash flows from B6:B11 (built by AddInputCells_One_Investment / Th2_NPV_One_Investment).
+Sub Th2_NPV_vs_DiscountRate_One_Investment()
+
+    Dim ws As Worksheet
+    ' [VAR-LIST] cf(0 To 5): the investment's cash flows, read from B6:B11.
+    Dim cf(0 To 5) As Double
+    Dim i As Long
+    ' [VAR-COUNTER] pct: a whole-number discount rate, in percentage points.
+    Dim pct As Long
+    ' [VAR-COUNTER] r: the worksheet row being written.
+    Dim r As Long
+    ' [VAR-RESULT] irrValue: the IRR, read back from I13 after Excel's IRR() formula is written.
+    Dim irrValue As Double
+
+    Set ws = ThisWorkbook.Sheets(SHEET_NAME)
+
+    ' [VBA-KEYWORD] Read the 6 cash flows straight from the worksheet, instead of hardcoding them,
+    ' so this Sub always matches whatever is currently in B6:B11.
+    For i = 0 To 5
+        cf(i) = ws.Cells(6 + i, 2).Value
+    Next i
+
+    r = 6
+    Debug.Print "Discount rate | NPV"
+
+    ' [VBA-KEYWORD] First block: 0% to 6%, rows 6 to 12 (7 rows).
+    For pct = 0 To 6
+        ws.Cells(r, 9).NumberFormat = "0%"                      ' column I
+        ws.Cells(r, 9).Value = pct / 100
+        With ws.Cells(r, 10)                                    ' column J
+            .NumberFormat = "$#,##0.00"
+            .FormulaR1C1 = "=NPV(RC[-1],R7C2:R11C2)+R6C2"
+        End With
+        Debug.Print Th2_I(pct, 6) & "%        | " & Th2_N(Th2_NPV_At(pct / 100, cf), 9)
+        r = r + 1
+    Next pct
+
+    ' [VBA-KEYWORD] The IRR row (row 13): Excel's own IRR() function, applied to the FULL cash
+    ' flow series B6:B11 (the initial cost included, unlike NPV() which needs it added
+    ' separately).
+    With ws.Cells(r, 9)                                          ' I13
+        .NumberFormat = "0.0000%"
+        .Formula = "=IRR(B6:B11)"
+    End With
+    With ws.Cells(r, 10)                                         ' J13
+        .NumberFormat = "$#,##0.00"
+        .FormulaR1C1 = "=NPV(RC[-1],R7C2:R11C2)+R6C2"
+    End With
+    irrValue = ws.Cells(r, 9).Value
+    Debug.Print Format(irrValue, "0.0000%") & " (IRR) | " & _
+                Th2_N(Th2_NPV_At(irrValue, cf), 9)
+    r = r + 1
+
+    ' [VBA-KEYWORD] 7% on its own row (row 14) - it sits between the IRR row and the 8%-16% block.
+    ws.Cells(r, 9).NumberFormat = "0%"
+    ws.Cells(r, 9).Value = 0.07
+    With ws.Cells(r, 10)
+        .NumberFormat = "$#,##0.00"
+        .FormulaR1C1 = "=NPV(RC[-1],R7C2:R11C2)+R6C2"
+    End With
+    Debug.Print Th2_I(7, 6) & "%        | " & Th2_N(Th2_NPV_At(0.07, cf), 9)
+    r = r + 1
+
+    ' [VBA-KEYWORD] Second block: 8% to 16%, rows 15 to 23 (9 rows).
+    For pct = 8 To 16
+        ws.Cells(r, 9).NumberFormat = "0%"
+        ws.Cells(r, 9).Value = pct / 100
+        With ws.Cells(r, 10)
+            .NumberFormat = "$#,##0.00"
+            .FormulaR1C1 = "=NPV(RC[-1],R7C2:R11C2)+R6C2"
+        End With
+        Debug.Print Th2_I(pct, 6) & "%        | " & Th2_N(Th2_NPV_At(pct / 100, cf), 9)
+        r = r + 1
+    Next pct
+
+    ws.Columns("I").ColumnWidth = 22
+    ws.Columns("J:J").AutoFit
+
+    MsgBox "Method 2 calculated on sheet '" & SHEET_NAME & "'." & vbCrLf & _
+           "IRR (from cell I13) = " & Format(irrValue, "0.0000%") & vbCrLf & _
+           "Open the Immediate Window (Ctrl+G) to see the trace.", _
+           vbInformation, "Th2_NPV_vs_DiscountRate_One_Investment"
+
+End Sub
+
+'------------------------------------------------------------------------------
+' 4.2d) Sub: Th2_IRR_Bisection_One_Investment (Method 3 - columns L to P)
+'------------------------------------------------------------------------------
+' Assigned to Button #4 ("Calculate IRR Using the Bisection Method").
+' Fills in L6:P30 (BISECTION_ROWS_TO_SHOW = 25 rows by default): one row per bisection pass,
+' showing the search interval [lo, hi] narrowing in on the IRR. Afterwards, compares the full
+' 60-pass bisection result (Th2_IRR_Bisection) against Excel's own native IRR() function - they
+' should match to many decimal places.
+Sub Th2_IRR_Bisection_One_Investment()
+
+    Dim ws As Worksheet
+    ' [VAR-LIST] cf(0 To 5): the investment's cash flows, read from B6:B11.
+    Dim cf(0 To 5) As Double
+    Dim i As Long
+    ' [VAR-RESULT] lo, hi, mid, npvMid: the search interval and its midpoint (same idea as inside
+    ' Th2_IRR_Bisection itself, but only run for BISECTION_ROWS_TO_SHOW passes here, so the trace
+    ' fits comfortably on the sheet and in the Immediate Window).
+    Dim lo As Double, hi As Double, mid As Double, npvMid As Double
+    ' [VAR-COUNTER] k: the pass number.
+    Dim k As Long
+    ' [VAR-RESULT]
+    '   irrOwn: the IRR from my own, full-precision (60-pass) bisection function.
+    '   irrExcel: the IRR from Excel's native IRR() function, for comparison.
+    Dim irrOwn As Double, irrExcel As Double
+
+    Set ws = ThisWorkbook.Sheets(SHEET_NAME)
+
+    For i = 0 To 5
+        cf(i) = ws.Cells(6 + i, 2).Value
+    Next i
+
+    lo = 0
+    hi = 1
+
+    Debug.Print "k | lo | hi | mid | NPV(mid)"
+    ' [VBA-KEYWORD] Loop of BISECTION_ROWS_TO_SHOW passes (25 by default; the full IRR calculation
+    ' in Th2_IRR_Bisection still uses 60 passes internally for maximum precision - this loop is
+    ' only for the visible, row-by-row trace).
+    ' TRACE: on each pass, the midpoint rate is tested. NPV > 0 -> the IRR is further up (raise
+    ' lo); NPV < 0 -> further down (lower hi). The interval narrows toward 6.6965%.
+    ' +----+----------+----------+----------+----------+
+    ' |  k |    lo    |    hi    |   mid    | NPV(mid) |
+    ' +----+----------+----------+----------+----------+
+    ' |  1 | 0.000000 | 1.000000 | 0.500000 |  -518.52 |
+    ' |  2 | 0.000000 | 0.500000 | 0.250000 |  -320.90 |
+    ' |  3 | 0.000000 | 0.250000 | 0.125000 |  -129.57 |
+    ' |  4 | 0.000000 | 0.125000 | 0.062500 |    11.45 |
+    ' |  5 | 0.062500 | 0.125000 | 0.093750 |   -63.98 |
+    ' |  6 | 0.062500 | 0.093750 | 0.078125 |   -27.61 |
+    ' |  7 | 0.062500 | 0.078125 | 0.070312 |    -8.43 |
+    ' |  8 | 0.062500 | 0.070312 | 0.066406 |     1.42 |
+    ' |  9 | 0.066406 | 0.070312 | 0.068359 |    -3.53 |
+    ' | 10 | 0.066406 | 0.068359 | 0.067383 |    -1.06 |
+    ' | 11 | 0.066406 | 0.067383 | 0.066895 |     0.18 |
+    ' | 12 | 0.066895 | 0.067383 | 0.067139 |    -0.44 |
+    ' | .. |      ... |      ... |      ... |      ... |
+    ' | 25 | converged to 6.6965% well before this row, to 6 decimal places              |
+    ' +----+----------+----------+----------+----------+
+    For k = 1 To BISECTION_ROWS_TO_SHOW
+
+        mid = (lo + hi) / 2
+        npvMid = Th2_NPV_At(mid, cf)
+
+        ws.Cells(5 + k, 12).NumberFormat = "0"                  ' column L: k
+        ws.Cells(5 + k, 12).Value = k
+        ws.Cells(5 + k, 13).NumberFormat = "0.000000"           ' column M: lo
+        ws.Cells(5 + k, 13).Value = lo
+        ws.Cells(5 + k, 14).NumberFormat = "0.000000"           ' column N: hi
+        ws.Cells(5 + k, 14).Value = hi
+        ws.Cells(5 + k, 15).NumberFormat = "0.000000"           ' column O: mid
+        ws.Cells(5 + k, 15).Value = mid
+        ws.Cells(5 + k, 16).NumberFormat = "#,##0.00"           ' column P: NPV(mid)
+        ws.Cells(5 + k, 16).Value = npvMid
+
+        Debug.Print Th2_I(k, 2) & " | " & Format(lo, "0.000000") & " | " & _
+                    Format(hi, "0.000000") & " | " & Format(mid, "0.000000") & " | " & _
+                    Th2_N(npvMid, 9)
+
+        If npvMid > 0 Then
+            lo = mid
+        Else
+            hi = mid
+        End If
+
+    Next k
+
+    ' [MY-FUNCTION] My own full-precision (60-pass) bisection function.
+    irrOwn = Th2_IRR_Bisection(cf)
+    ' [EXCEL-FUNCTION] Excel's native IRR() - should match irrOwn closely.
+    irrExcel = Application.WorksheetFunction.IRR(cf)
+
+    ws.Columns("L").ColumnWidth = 8
+    ws.Columns("M:P").AutoFit
+
+    Debug.Print ""
+    Debug.Print "IRR by bisection (60 passes): " & Format(irrOwn, "0.0000%")
+    Debug.Print "IRR (Excel's IRR function)  : " & Format(irrExcel, "0.0000%")
+
+    MsgBox "Method 3 calculated on sheet '" & SHEET_NAME & "'." & vbCrLf & _
+           "IRR by bisection: " & Format(irrOwn, "0.0000%") & vbCrLf & _
+           "IRR (Excel)     : " & Format(irrExcel, "0.0000%") & vbCrLf & _
+           "Open the Immediate Window (Ctrl+G) to see the full trace.", _
+           vbInformation, "Th2_IRR_Bisection_One_Investment"
+
+End Sub
+
+'==============================================================================
+' 4.4) ADDITIONAL NOTES > HOW TO READ THIS CODE
+'==============================================================================
+' Before each line of code there is a comment explaining WHAT it does and WHY.
+' Each comment starts with a tag [IN BRACKETS] that says WHAT that thing IS:
+'
+'   [VAR-VALUE]        A variable I created that stores a DATA POINT of the
+'                      problem (a fixed input number).
+'   [VAR-RESULT]       A variable I created that stores the RESULT of a
+'                      formula or calculation.
+'   [VAR-COUNTER]      A variable I created that COUNTS the passes of a loop
+'                      (i, j, yr...).
+'   [VAR-ACCUMULATOR]  A variable I created that keeps ADDING values together
+'                      inside a loop.
+'   [VAR-LIST]         A variable I created that stores a LIST of values
+'                      (an array).
+'   [PARAMETER]        An INPUT value of a function I created (passed in by
+'                      whoever calls it).
+'   [MY-FUNCTION]      A Sub or Function I CREATED MYSELF (it does not exist
+'                      natively in Excel or in VBA).
+'   [EXCEL-FUNCTION]   A NATIVE EXCEL function, used from VBA through
+'                      Application.WorksheetFunction.
+'   [VBA-FUNCTION]     A NATIVE VBA function (Format, Array, LBound, UBound,
+'                      CStr...).
+'   [VBA-KEYWORD]      A reserved word of the VBA language (Dim, For, If,
+'                      Sub, End Sub...).
+'
+' IMPORTANT - "VARIABLES THAT STORE FORMULAS"
+'   In VBA, a variable NEVER stores a formula itself; it stores the NUMBER
+'   that results from evaluating that formula at that moment. That is why I
+'   call them [VAR-RESULT]. If you change an input, you must re-run the
+'   macro to recalculate it (unlike an Excel cell, which recalculates on
+'   its own).
+'
+' VISUAL EXPLANATIONS
+'   Wherever a loop calculates several values that are later combined, a TRACE box appears: one
+'   row per pass of the loop, showing the accumulator's value on that pass.
+'
+' SYNTAX USED IN THIS MACRO
+'   - Plain .Formula (A1-style) vs. .FormulaR1C1: F12 and F13 are each written ONCE, not inside a
+'     repeating loop, so a simple, human-readable A1-style string ("=SUM(D6:D11)",
+'     "=NPV(B2,B7:B11)+B6") is just as valid as R1C1 and easier to read. R1C1 earns its keep only
+'     when the SAME formula text must be reused, unchanged, across many rows inside a loop (as in
+'     columns C, D, E of the Method 1 table, and column J of the discount-rate table).
+'   - A formula written inside a loop that itself contains a loop-driven value (NOT a fixed
+'     reference): Th2_NPV_vs_DiscountRate_One_Investment writes "=NPV(RC[-1],R7C2:R11C2)+R6C2" into column J on
+'     EVERY row, including the IRR row - "RC[-1]" always means "the cell to my left, same row",
+'     so the same formula text automatically picks up each row's own rate (whether that rate is
+'     a plain percentage or the IRR formula's result), with no special-casing required.
+'   - A worksheet function used both as a live cell formula AND called from VBA: this file uses
+'     Excel's NPV() and IRR() both ways - as a real cell formula (F13, I13, J-column) you can
+'     click and audit, and via Application.WorksheetFunction.NPV / .IRR (inside
+'     Th2_IRR_Bisection_One_Investment) when the macro needs the number for a comparison, not for display.
+'   - A custom function calling another custom function: Th2_IRR_Bisection calls Th2_NPV_At on
+'     every one of its 60 passes - a Function can call any other Function or Sub in the same
+'     module, exactly like a Sub can.
+'   - Module-level Const used to control how much a loop shows: Private Const
+'     BISECTION_ROWS_TO_SHOW As Long = 25, declared once at the top of the module, used by
+'     Th2_IRR_Bisection_One_Investment's loop AND by the comment describing the input cells - change this
+'     one constant to show more or fewer bisection passes on the sheet.
+'   - Arithmetic operators:            /  and  ^  (division and exponentiation, used together in
+'     the discount factor 1 / (1 + rate) ^ t)
+'   - Worksheet references: ThisWorkbook.Sheets("NPV_vs_DiscountRate_vs_IRR").Range("B2")
+'   - Reading/writing cell values:    Range("B2").Value, Cells(6 + i, 2).Value
+'   - Relative row/column offsets:    Range.FormulaR1C1 = "=R[-1]C+RC[-1]"
+'     R[-1]C = the cell directly ABOVE this one, same column; RC[-1] = the cell directly to the
+'     LEFT of this one, same row - together they build a "running total" formula
+'   - Conditional formula choice:     If r = 6 Then ... Else ... End If (the FIRST row of the
+'     cumulative column uses a simpler formula than every later row)
+'   - Font/fill/alignment formatting: .Font.Bold, .Font.Color = vbBlue/vbWhite,
+'                                      .Interior.Color = RGB(217, 217, 217),
+'                                      .HorizontalAlignment = xlCenter
+'   - Column width:                    .ColumnWidth = 24 (and setting several columns at once with
+'                                      ws.Columns("M:P").ColumnWidth = 10)
+'   - Number formatting:                .NumberFormat = "#,##0.00" / "0%" / "0.0000%" /
+'                                       "0.000000" / "$#,##0.00"
+'   - On Error Resume Next / On Error GoTo 0: used to test whether a worksheet already exists
+'     (by trying to Set it and catching the error) without the macro crashing if it doesn't
+'   - For...Next loop with a counter variable: used throughout to populate column A, to read the
+'     cash-flow array from the sheet, to walk through each discount-rate block, and to run each
+'     bisection pass
+'   - String concatenation with &:    Th2_I(k, 2) & " | " & Th2_N(npvMid, 9) & ...
+'   - Format():                       Format(irrOwn, "0.0000%") - turns a number into text with a
+'     percent sign and 4 decimals, for the Debug.Print and MsgBox lines
+'   - MsgBox:                         shows a confirmation message once a Sub finishes running
+'   - Debug.Print:                    writes a line of text to the Immediate Window (Ctrl+G),
+'     used here purely as an extra trace/audit view alongside the real worksheet output
+'==============================================================================
+
